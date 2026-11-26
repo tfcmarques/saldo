@@ -101,7 +101,7 @@ struct LedgerView: View {
                 ContentUnavailableView(
                     "Add your first entry",
                     systemImage: "list.bullet.rectangle",
-                    description: Text("Record an income or expense to start your ledger.")
+                    description: Text("Record an income or expense to start your ledger")
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -160,7 +160,7 @@ struct LedgerView: View {
                                 "No matching entries",
                                 systemImage: "line.3.horizontal.decrease.circle",
                                 description: Text(
-                                    "Change the filters or add an income or expense.")
+                                    "Change the filters or add an income or expense")
                             )
                         } else {
                             ForEach(dayGroups(of: filtered), id: \.day) { group in
@@ -514,7 +514,7 @@ struct AccountsView: View {
                     "No accounts yet",
                     systemImage: "building.columns",
                     description: Text(
-                        "Add a bank, cash, savings, or investment account.")
+                        "Add a bank, cash, savings, or investment account")
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -1004,7 +1004,7 @@ struct AddEntrySheet: View {
                 Text(spareChangeSummary)
                     .formHint()
             } else if savingsAccounts.isEmpty {
-                Text("Add a savings account to set spare change aside.")
+                Text("Add a savings account to set spare change aside")
                     .formHint()
             }
         }
@@ -1086,7 +1086,7 @@ struct AccountSheet: View {
                     "Opening balance (\(balanceCurrency))", value: $openingBalance,
                     currencyCode: balanceCurrency, isValid: $isBalanceValid)
                 if account != nil {
-                    Text("Entries are applied on top of the opening balance.")
+                    Text("Entries are applied on top of the opening balance")
                         .formHint()
                 }
             }
@@ -1100,7 +1100,7 @@ struct AccountSheet: View {
             }
             Section("Options") {
                 Toggle("Count in net worth", isOn: $countsInNetWorth)
-                Text("Turn this off for money set aside, such as tax savings.")
+                Text("Turn this off for money set aside, such as tax savings")
                     .formHint()
                 if account != nil {
                     Toggle("Closed", isOn: $isClosed)
@@ -1251,7 +1251,7 @@ struct ReconcileAccountSheet: View {
     }
 
     private var adjustmentSummary: String {
-        guard let selectedAccount else { return "Choose an account." }
+        guard let selectedAccount else { return "Choose an account" }
         let amount = abs(adjustment).formatted(.currency(code: currencyCode))
         if adjustment > 0 {
             return "\(amount) is added to the ledger as a gain, so \(selectedAccount.name) matches."

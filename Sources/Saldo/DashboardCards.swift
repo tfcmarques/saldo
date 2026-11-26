@@ -205,7 +205,7 @@ struct CategorySpendingCard: View {
                         .foregroundStyle(DS.Palette.textSecondary)
                     Text("No spending this month")
                         .font(DS.Typeface.small.weight(.medium))
-                    Text("Expenses you add will show up here.")
+                    Text("Expenses you add will show up here")
                         .font(DS.Typeface.caption)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(DS.Palette.textSecondary)
@@ -510,7 +510,7 @@ struct RecentActivityCard: View {
                     .help("Open the Ledger (⌘2)")
             }
             if recent.isEmpty {
-                Text("No entries yet.")
+                Text("No entries yet")
                     .font(DS.Typeface.small)
                     .foregroundStyle(DS.Palette.textSecondary)
             } else {

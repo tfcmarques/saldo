@@ -192,7 +192,7 @@ struct DashboardView: View {
                     router.selection = .settings
                 } label: {
                     Label(
-                        "Set an exchange rate for \(store.currenciesMissingRate.joined(separator: ", ")) in Settings so totals are accurate.",
+                        "Set an exchange rate for \(store.currenciesMissingRate.joined(separator: ", ")) in Settings so totals are accurate",
                         systemImage: "exclamationmark.triangle"
                     )
                     .font(DS.Typeface.caption)
@@ -276,7 +276,7 @@ struct DashboardView: View {
                 ContentUnavailableView(
                     "Add your first account",
                     systemImage: "building.columns",
-                    description: Text("Your balances and account history will appear here.")
+                    description: Text("Your balances and account history will appear here")
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {

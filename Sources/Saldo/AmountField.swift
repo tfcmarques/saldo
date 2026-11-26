@@ -35,7 +35,7 @@ struct AmountField: View {
         TextField(title, text: $text, prompt: Text("0"))
             .monospacedDigit()
             .focused($isFocused)
-            .help("You can type a calculation, like 12.50 + 3 or 100 - 10%.")
+            .help("You can type a calculation, like 12.50 + 3 or 100 - 10%")
             .safeAreaInset(edge: .trailing, spacing: resultText == nil ? 0 : 10) {
                 if let resultText {
                     Text("= \(resultText)")

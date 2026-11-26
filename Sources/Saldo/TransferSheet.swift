@@ -76,7 +76,7 @@ struct TransferSheet: View {
             TextField("Description", text: $note, prompt: Text("Optional"))
             DatePicker("Date", selection: $date, displayedComponents: .date)
             if fromID == toID {
-                Text("Choose two different accounts.")
+                Text("Choose two different accounts")
                     .font(DS.Typeface.caption)
                     .foregroundStyle(DS.Palette.danger)
             }

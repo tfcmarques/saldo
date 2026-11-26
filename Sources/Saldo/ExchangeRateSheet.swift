@@ -20,7 +20,7 @@ struct ExchangeRateSheet: View {
                 format: .number.precision(.fractionLength(0...6))
             )
             .focused($isFocused)
-            Text("Rates are entered by hand and applied to every account in \(code).")
+            Text("Rates are entered by hand and applied to every account in \(code)")
                 .formHint()
         }
         .formStyle(.grouped)

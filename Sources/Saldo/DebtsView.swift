@@ -147,8 +147,8 @@ struct DebtDetail: View {
             if store.openAccounts.isEmpty {
                 Text(
                     store.accounts.isEmpty
-                        ? "Add an account before recording a payment."
-                        : "Reopen an account before recording a payment."
+                        ? "Add an account before recording a payment"
+                        : "Reopen an account before recording a payment"
                 )
                 .formHint()
             } else {
@@ -161,7 +161,7 @@ struct DebtDetail: View {
     private var paymentHint: String {
         switch debt.direction {
         case .iOwe:
-            "A payment is an expense from the account you choose, and it lowers what you still owe."
+            "A payment is an expense from the account you choose, and it lowers what you still owe"
         case .owedToMe:
             "A payment you receive is income into the account you choose, and it lowers what is still owed to you."
         }
@@ -171,7 +171,7 @@ struct DebtDetail: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Payments").font(DS.Typeface.title3)
             if payments.isEmpty {
-                Text("No payments yet.")
+                Text("No payments yet")
                     .foregroundStyle(DS.Palette.textSecondary)
             } else {
                 ForEach(payments) { entry in
@@ -269,7 +269,7 @@ struct DebtSheet: View {
                     "Original amount (\(amountCurrency))", value: $principal,
                     currencyCode: amountCurrency, isValid: $isAmountValid)
                 if hasPayments {
-                    Text("Payments already recorded stay applied against this amount.")
+                    Text("Payments already recorded stay applied against this amount")
                         .formHint()
                 }
                 TextField("Description", text: $note, prompt: Text("Car loan"))
@@ -350,7 +350,7 @@ struct PayDebtSheet: View {
             AmountField(
                 "Amount (\(code))", value: $amount, currencyCode: code, isValid: $isAmountValid)
             if exceedsRemaining {
-                Text("That's more than the \(remaining.formatted(.currency(code: code))) still left.")
+                Text("That's more than the \(remaining.formatted(.currency(code: code))) still left")
                     .font(DS.Typeface.caption)
                     .foregroundStyle(DS.Palette.warning)
             }
