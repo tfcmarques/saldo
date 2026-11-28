@@ -15,6 +15,7 @@ bumps the last one.
 ### Changed
 
 - Saldo now builds against the macOS 27.2 SDK with Xcode 27.
+- Hints, empty states and other one-sentence captions no longer end with a period.
 - Settings starts on the page title's edge instead of sitting centred in the window.
 
 ### Fixed

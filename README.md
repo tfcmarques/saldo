@@ -82,7 +82,7 @@ your Mac password, and nothing is sent to a server.
 - ✅ **Monthly bills:** a checklist of what repeats each month that shows what is left, without creating ledger entries.
 - 📊 **Dashboard:** net worth with its change over time, balance history, six months of cash flow, spending by category and recent activity.
 - 🔒 **Privacy:** an AES-GCM encrypted database, Touch ID right in the lock screen or your Mac password, and auto-lock after inactivity or when the Mac sleeps.
-- 🎨 **Appearance:** light, dark, Ambient and Glass (macOS 26) themes, and a Text size setting.
+- 🎨 **Appearance:** light, dark, Ambient and Glass (macOS 26) themes, an accent colour you can pick or leave to the theme, and a Text size setting.
 - 💾 **Backups:** a daily encrypted backup kept for 30 days, manual backup and restore, and CSV export.
 - 🧮 **Calculator amounts:** type `12.50 + 3` or `100 - 10%` into any amount field.
 
@@ -91,7 +91,9 @@ your Mac password, and nothing is sent to a server.
 ### Prerequisites
 
 - macOS 14 Sonoma or later
-- Xcode 16 or a Swift 6 toolchain (the package uses `swift-tools-version: 6.0`)
+- Xcode 27 or later, selected as the active toolchain (`sudo xcode-select -s /Applications/Xcode.app`).
+  Saldo is built against the newest macOS SDK. Command Line Tools 27.2 alone cannot build
+  it, because it lacks the SwiftUI macro plugin (see [Troubleshooting](#troubleshooting)).
 - A Mac with Touch ID or a login password (Saldo uses it to unlock)
 
 ### Installation
@@ -114,7 +116,7 @@ your Mac password, and nothing is sent to a server.
 
 ### Configuration
 
-Saldo needs no configuration to run. Two environment variables exist for development and
+Saldo needs no configuration to run. These environment variables exist for development and
 only work in **debug** builds; release builds ignore them.
 
 | Name | Description | Required | Default |
@@ -152,9 +154,12 @@ Lock Saldo at any time with ⌘L.
 To try Saldo from source on sample data, without touching your own:
 
 ```bash
-swift build
+swift build -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$(xcrun --show-sdk-version)"
 SALDO_TEST_DATA_DIR=/tmp/saldo-test .build/debug/Saldo
 ```
+
+The linker flags record the real SDK version in the binary, as `scripts/build-app.sh` does.
+Without them sheets come out short; see [Troubleshooting](#troubleshooting).
 
 ## Tech stack
 
@@ -207,6 +212,23 @@ again.
 The key file next to the database is missing or does not match. Saldo leaves your saved
 file in place and tries the newest daily backup that still opens. Restore a backup from
 Settings if you have one.
+
+**"external macro implementation type 'SwiftUIMacros.StateMacro' could not be found".**
+The active toolchain is Command Line Tools, which has no SwiftUI macro plugin. Install
+Xcode, then select it and accept its license:
+
+```bash
+sudo xcode-select -s /Applications/Xcode.app
+```
+
+```bash
+sudo xcodebuild -license accept
+```
+
+**Sheets are too short and scroll.**
+The binary was linked without the SDK version, so macOS treats Saldo as built for macOS 14
+and sizes sheets the old way. `vtool -show-build` on the binary shows `sdk 14.0`. Build with
+`scripts/build-app.sh`, or pass the linker flags shown under [Usage](#usage).
 
 **Totals look wrong for an account in another currency.**
 Set its exchange rate in Settings. The dashboard warns when a rate is missing.
