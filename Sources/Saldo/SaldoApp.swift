@@ -98,11 +98,12 @@ struct AppRootView: View {
         let _ = DS.Typeface.scale = store.settings.fontSize.scale
         let theme = store.settings.theme
         let _ = (DS.isAmbient, DS.isGlass) = (theme == .ambient, theme == .glass && DS.supportsGlass)
+        let _ = DS.customAccent = store.settings.accentColor?.color
         Group {
             if appLock.isUnlocked {
                 AppNavigationView(store: store, appLock: appLock)
                     // Settings live in here, so changing Text size or theme rebuilds every page.
-                    .id("\(store.settings.fontSize.rawValue) \(DS.isAmbient) \(DS.isGlass)")
+                    .id("\(store.settings.fontSize.rawValue) \(DS.isAmbient) \(DS.isGlass) \(store.settings.accentColor?.rawValue ?? "")")
             } else if !store.hasExistingDatabase && !store.settings.isRegistered {
                 WelcomeScreen(store: store, appLock: appLock)
             } else {
@@ -111,8 +112,9 @@ struct AppRootView: View {
         }
         .background {
             PageBackdrop()
-                // It reads DS.isGlass, which SwiftUI does not track; redraw when it flips.
-                .id(DS.isGlass)
+                // It reads DS.isGlass and the accent, which SwiftUI does not track; redraw when
+                // either changes.
+                .id("\(DS.isGlass) \(store.settings.accentColor?.rawValue ?? "")")
                 .ignoresSafeArea()
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { windowSize = $0 }
         }

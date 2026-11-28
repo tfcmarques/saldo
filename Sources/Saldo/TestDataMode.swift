@@ -133,6 +133,14 @@ extension LedgerStore {
             {
                 hasStarted = true
                 store.updateTheme(theme)
+                // `SALDO_TEST_SECTION=Ledger` opens that section, for capturing real windows.
+                if let section = environment["SALDO_TEST_SECTION"].flatMap(AppSection.init(rawValue:)) {
+                    router.selection = section
+                }
+                // `SALDO_TEST_ACCENT=purple` replaces the theme's accent with that preset.
+                if let accent = environment["SALDO_TEST_ACCENT"].flatMap(PaletteColor.init(rawValue:)) {
+                    store.updateAccentColor(accent)
+                }
                 // `SALDO_TEST_CLICK=80,152` then clicks that point (from the window's top
                 // left), prints the section that ends up selected, and quits.
                 let point = (environment["SALDO_TEST_CLICK"] ?? "").split(separator: ",")

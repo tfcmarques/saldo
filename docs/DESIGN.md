@@ -49,6 +49,11 @@ Rules:
 - Incoming money is `success` with a `+` sign. Outgoing money stays `textPrimary` with a `−`.
 - A negative balance is `danger`. Nothing else turns red.
 - `accent` is for interaction and emphasis, never decoration.
+- Settings, Accent replaces every theme's accent with one of the `PaletteColor` presets
+  (`DS.customAccent`); "Theme default" keeps each theme's own. `accent` and `accentHover`
+  are single dynamic colours that read it at draw time, so native controls tinted with
+  `.tint(DS.Palette.accent)` follow it. Never turn them into computed properties: the
+  native pickers then lose their tint.
 - Account and category colours come from the user's choice (`PaletteColor`). Show them only
   inside an `IconBubble` or a chart series.
 - New accounts and categories never start identical: an account takes its type's icon
@@ -117,7 +122,7 @@ Buttons, badges and search are capsules. Always use `.continuous` corners.
 
 | Component | What it is | Use it for |
 |---|---|---|
-| `PageHeader` | Large title on the left, pill actions on the right | The top of every section, attached with `.safeAreaInset(edge: .top)` |
+| `PageHeader` | Large title on the left, pill actions on the right, centred on the title line so they sit at the same height with or without a subtitle | The top of every section, attached with `.safeAreaInset(edge: .top)` |
 | `.surface()` | Padded `surface` fill, `card` radius, no border or shadow | Any grouped area. `dashboardCard()` is an alias |
 | `.pageBackground()` / `.pageList()` | Page background for plain views and for lists | Every section root |
 | `PillButtonStyle` (`.pill(...)`) | Capsule button: `.primary` (dark), `.secondary` (grey), `.tertiary` (clear), `.accent`, `.destructive` (red tint) | Every text button, including sheet Cancel (secondary) and confirm (primary) |
@@ -152,8 +157,9 @@ when an outline version exists (`Symbol.outline`).
   or list it affects, not in the page header. The dashboard's time range lives in the
   Balance history card.
 - **Sidebar.** Main sections at the top, then Settings and Lock at the bottom, then the
-  owner's avatar and name. The selected row is `surfaceRaised` with `textPrimary`;
-  others are `textSecondary`.
+  owner's avatar and name. The selected row is `surfaceRaised` with `textPrimary`
+  (in Glass a 12 % `textPrimary` tint, which reads the same on the darker bottom of the
+  panel); others are `textSecondary`.
 - **Dashboard.** Greeting, then net worth in `display` with a change badge, then pill
   actions, then one stats strip (Available cash, Left this month, debts) split by
   dividers. Account cards, charts and summaries follow, and stack when the window narrows.
@@ -165,6 +171,10 @@ when an outline version exists (`Symbol.outline`).
   Available cash, Still to pay and Left this month, with a progress bar of bills handled.
   Bills are split into "Still to pay" and "Paid or skipped this month"; clicking a row
   ticks it. Ticks clear on the 1st.
+- **Left edge.** Every page's content starts on the page title's left edge, Settings
+  included: its grouped form is capped at 720 pt and pinned left, not centred.
+- **First list header.** A `List` draws its first section header's line past the rows on
+  both sides. Make that header the section's first row instead (as on the Accounts page).
 - **Lists.** Rows are `TransactionRow` or close to it: amounts right-aligned, subtle
   separators. Rows start on the same left edge as the page title. The ledger groups
   entries by day (`dayTitle`: "Today", "Yesterday", "Friday, 6 November") with the day's

@@ -7,6 +7,23 @@ bumps the last one.
 
 ## [Unreleased]
 
+### Added
+
+- Settings, Accent: choose the accent colour from the same presets as accounts and
+  categories, or keep each theme's own.
+
+### Changed
+
+- Saldo now builds against the macOS 27.2 SDK with Xcode 27.
+- Settings starts on the page title's edge instead of sitting centred in the window.
+
+### Fixed
+
+- Sheets were short and scrolled when Saldo was built with Command Line Tools 27.2.
+- The Accounts header line no longer runs past the list on both sides.
+- Add bill sits at the same height as other pages' header buttons.
+- In Glass, the selected Settings row is as clear as the other selected rows.
+
 ## [1.1.0] - 2026-11-16
 
 ### Added

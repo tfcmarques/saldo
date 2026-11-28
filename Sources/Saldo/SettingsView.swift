@@ -113,6 +113,9 @@ struct SettingsView: View {
                         Text(theme.rawValue).tag(theme)
                     }
                 }
+                AccentColorPicker(selection: store.settings.accentColor) {
+                    store.updateAccentColor($0)
+                }
                 Picker(
                     "Text size",
                     selection: Binding(
@@ -244,6 +247,11 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        // A grouped form centres itself in a wide window; pin it under the page title instead.
+        .frame(maxWidth: 720)
+        // The grouped form insets its cards 20 pt; this lands their edge on the title's 32.
+        .padding(.leading, DS.Space.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .pageList()
         .navigationTitle("Settings")
         .safeAreaInset(edge: .top, spacing: 0) {

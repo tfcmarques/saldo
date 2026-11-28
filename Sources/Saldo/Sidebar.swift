@@ -112,7 +112,9 @@ private struct SidebarRow: View {
     }
 
     private var background: Color {
-        if isSelected { return DS.Palette.surfaceRaised }
+        // Glass darkens toward the bottom, so an opaque fill fades there; a light tint
+        // reads the same on every row.
+        if isSelected { return DS.isGlass ? DS.Palette.textPrimary.opacity(0.12) : DS.Palette.surfaceRaised }
         return DS.Palette.textPrimary.opacity(isHovered ? 0.05 : 0)
     }
 }

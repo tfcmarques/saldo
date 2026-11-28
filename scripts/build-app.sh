@@ -8,8 +8,12 @@ VERSION="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || echo 
 VERSION="${VERSION#v}"
 BUILD="$(git rev-list --count HEAD)"
 
-swift build -c release
-BIN="$(swift build -c release --show-bin-path)/Saldo"
+# Record the real SDK version in the binary. Without it the linker can write the deployment
+# target (14.0) instead, and macOS then gives the app old sheet sizing and styling.
+SDK_VERSION="$(xcrun --show-sdk-version)"
+LINK_SDK=(-Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$SDK_VERSION")
+swift build -c release "${LINK_SDK[@]}"
+BIN="$(swift build -c release "${LINK_SDK[@]}" --show-bin-path)/Saldo"
 
 APP="build/Saldo.app"
 INSTALL="/Applications/Saldo.app"

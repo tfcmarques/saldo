@@ -521,9 +521,10 @@ struct AccountsView: View {
                 List {
                     if !store.openAccounts.isEmpty {
                         Section {
-                            openAccountRows
-                        } header: {
+                            // A row, not a section header: a List draws its first header's
+                            // line past the rows on both sides.
                             openAccountsHeader(closedAccounts.isEmpty ? "Accounts" : "Open")
+                            openAccountRows
                         }
                     }
                     if !store.debts.isEmpty {

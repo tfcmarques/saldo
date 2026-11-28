@@ -10,6 +10,15 @@ enum DS {
     /// True while the Glass theme is on: frosted panels on green and black, with a Liquid
     /// Glass sidebar and controls. Only ever true where `supportsGlass` is.
     nonisolated(unsafe) static var isGlass = false
+    /// The accent the person chose in Settings, or nil for the theme's own. AppRootView sets
+    /// it and rebuilds the window.
+    nonisolated(unsafe) static var customAccent: Color?
+
+    fileprivate static func resolved(_ color: Color, for appearance: NSAppearance) -> NSColor {
+        var result = NSColor(color)
+        appearance.performAsCurrentDrawingAppearance { result = NSColor(color).usingColorSpace(.sRGB) ?? result }
+        return result
+    }
 
     static var supportsGlass: Bool {
         if #available(macOS 26, *) { true } else { false }
@@ -26,8 +35,16 @@ enum DS {
         static let textPrimary = Color(light: 0x191C1F, dark: 0xFFFFFF, ambient: (0x17181D, 0xF7F7F8), glass: 0xF2F7F4)
         static let textSecondary = Color(light: 0x505A63, dark: 0xA0A4AA, ambient: (0x5E5F6A, 0x92939D), glass: 0xA3B0A9)
         static let textMuted = Color(light: 0x8D969E, dark: 0x70767D, ambient: (0x858690, 0x6C6D78), glass: 0x74827B)
-        static let accent = Color(light: 0x494FDF, dark: 0x6E73F2, ambient: (0x2878FF, 0x2878FF), glass: 0x2FBF83)
-        static let accentHover = Color(light: 0x4F55F1, dark: 0x8287F5, ambient: (0x3154F5, 0x4A8DFF), glass: 0x45D398)
+        private static let themeAccent = Color(light: 0x494FDF, dark: 0x6E73F2, ambient: (0x2878FF, 0x2878FF), glass: 0x2FBF83)
+        private static let themeAccentHover = Color(light: 0x4F55F1, dark: 0x8287F5, ambient: (0x3154F5, 0x4A8DFF), glass: 0x45D398)
+        // One dynamic colour each, resolved at draw time, so controls tinted with it follow a
+        // custom accent the same way they follow the theme.
+        static let accent = Color(nsColor: NSColor(name: nil) { appearance in
+            DS.resolved(DS.customAccent ?? themeAccent, for: appearance)
+        })
+        static let accentHover = Color(nsColor: NSColor(name: nil) { appearance in
+            DS.resolved(DS.customAccent?.opacity(0.85) ?? themeAccentHover, for: appearance)
+        })
         static let success = Color(light: 0x00A87E, dark: 0x1FC497, ambient: (0x00A982, 0x00CFA5), glass: 0x4ADE9F)
         static let warning = Color(light: 0xEC7E00, dark: 0xFF9A2E, ambient: (0xD97706, 0xFFA63D), glass: 0xE0A84A)
         static let danger = Color(light: 0xE23B4A, dark: 0xFF5C69, ambient: (0xE8421A, 0xFF572B), glass: 0xEB7563)
@@ -595,20 +612,22 @@ struct PageHeader<Actions: View>: View {
     @ViewBuilder var actions: Actions
 
     var body: some View {
-        HStack(alignment: .center, spacing: DS.Space.m) {
-            VStack(alignment: .leading, spacing: 2) {
+        // Actions centre on the title line, so they sit at the same height on every page
+        // whether or not it has a subtitle.
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .center, spacing: DS.Space.m) {
                 Text(title)
                     .font(DS.Typeface.pageTitle)
                     .tracking(-0.3)
                     .foregroundStyle(DS.Palette.textPrimary)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(DS.Typeface.small)
-                        .foregroundStyle(DS.Palette.textSecondary)
-                }
+                Spacer(minLength: DS.Space.m)
+                HStack(spacing: DS.Space.xs) { actions }
             }
-            Spacer(minLength: DS.Space.m)
-            HStack(spacing: DS.Space.xs) { actions }
+            if let subtitle {
+                Text(subtitle)
+                    .font(DS.Typeface.small)
+                    .foregroundStyle(DS.Palette.textSecondary)
+            }
         }
         .padding(.horizontal, DS.Space.xl)
         .padding(.top, DS.Layout.chromeTop)

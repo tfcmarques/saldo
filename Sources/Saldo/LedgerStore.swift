@@ -406,6 +406,11 @@ final class LedgerStore {
         saveSettings()
     }
 
+    func updateAccentColor(_ color: PaletteColor?) {
+        settings.accentColor = color
+        saveSettings()
+    }
+
     func updateFontSize(_ fontSize: AppFontSize) {
         settings.fontSize = fontSize
         saveSettings()
@@ -833,6 +838,9 @@ final class LedgerStore {
             bindings: [.text("fontSize"), .text(settings.fontSize.rawValue)])
         execute(
             "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+            bindings: [.text("accentColor"), .text(settings.accentColor?.rawValue ?? "")])
+        execute(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
             bindings: [
                 .text("defaultImportedCategoryIcon"),
                 .text(settings.defaultImportedCategoryIcon.rawValue),
@@ -1082,7 +1090,8 @@ final class LedgerStore {
             ownerUsername: values["ownerUsername"] ?? "",
             ownerName: values["ownerName"] ?? "",
             spareChangeAccountID: UUID(uuidString: values["spareChangeAccountID"] ?? ""),
-            spareChangeMultiplier: Int(values["spareChangeMultiplier"] ?? "") ?? 1
+            spareChangeMultiplier: Int(values["spareChangeMultiplier"] ?? "") ?? 1,
+            accentColor: PaletteColor(rawValue: values["accentColor"] ?? "")
         )
     }
 
@@ -1099,6 +1108,7 @@ final class LedgerStore {
             "ownerName": settings.ownerName,
             "spareChangeAccountID": settings.spareChangeAccountID?.uuidString ?? "",
             "spareChangeMultiplier": String(settings.spareChangeMultiplier),
+            "accentColor": settings.accentColor?.rawValue ?? "",
         ]
     }
 }

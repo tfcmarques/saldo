@@ -122,6 +122,8 @@ only work in **debug** builds; release builds ignore them.
 | `SALDO_TEST_DATA_DIR` | Keeps all data and preferences in this folder instead of your real Saldo data, skips Touch ID, and fills an empty ledger with sample data. | No | Not set (uses your real data) |
 | `SALDO_SNAPSHOT_DIR` | With `SALDO_TEST_DATA_DIR`, saves a picture of every section in every theme, light and dark, and of every sheet to this folder, then quits. | No | Not set |
 | `SALDO_TEST_THEME` | With `SALDO_TEST_DATA_DIR`, opens in this theme (`Ambient`, `Glass`, ...). | No | Not set |
+| `SALDO_TEST_SECTION` | With `SALDO_TEST_THEME`, opens this section (`Dashboard`, `Ledger`, `Accounts`, `Bills`, `Settings`). | No | Not set |
+| `SALDO_TEST_ACCENT` | With `SALDO_TEST_THEME`, uses this accent preset (`purple`, `orange`, ...) instead of the theme's. | No | Not set |
 | `SALDO_TEST_CLICK` | With `SALDO_TEST_THEME`, clicks the point `x,y` (from the window's top left), prints the selected section and quits. | No | Not set |
 
 > [!WARNING]

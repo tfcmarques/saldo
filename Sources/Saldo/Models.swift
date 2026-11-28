@@ -461,6 +461,8 @@ struct AppSettings: Hashable {
     /// Savings account that new expenses round up into by default. Nil turns spare change off.
     var spareChangeAccountID: UUID?
     var spareChangeMultiplier: Int = 1
+    /// Replaces the theme's accent. Nil keeps each theme's own.
+    var accentColor: PaletteColor?
 
     static let spareChangeMultipliers = [1, 2, 3, 4, 5, 10]
 
