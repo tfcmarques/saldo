@@ -366,8 +366,16 @@ struct ScheduledPaymentsCard: View {
     var body: some View {
         let payments = store.scheduledPayments
         let refunds = store.scheduledRefunds
-        if !payments.isEmpty || !refunds.isEmpty {
+        let waiting = store.waitingReimbursements()
+        if !payments.isEmpty || !refunds.isEmpty || !waiting.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
+                if !waiting.isEmpty {
+                    scheduledGroup(
+                        title: "Waiting for reimbursement",
+                        detail: "Not in your balance yet. Mark each one as received when the money arrives.",
+                        total: store.waitingReimbursementTotal, isIncoming: true,
+                        entries: waiting)
+                }
                 if !payments.isEmpty {
                     scheduledGroup(
                         title: "Scheduled payments",
@@ -383,7 +391,7 @@ struct ScheduledPaymentsCard: View {
                     scheduledGroup(
                         title: "Scheduled refunds",
                         detail: "Counted now. Each refund posts on its date.",
-                        total: store.scheduledRefundTotal,
+                        total: store.scheduledRefundTotal, isIncoming: true,
                         addHelp: "Schedule refund",
                         entries: refunds
                     ) {
@@ -396,8 +404,8 @@ struct ScheduledPaymentsCard: View {
     }
 
     private func scheduledGroup(
-        title: String, detail: String, total: Double, addHelp: String, entries: [LedgerEntry],
-        add: @escaping () -> Void
+        title: String, detail: String, total: Double, isIncoming: Bool = false,
+        addHelp: String = "", entries: [LedgerEntry], add: (() -> Void)? = nil
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
@@ -409,11 +417,13 @@ struct ScheduledPaymentsCard: View {
                 Spacer()
                 Text(total, format: .currency(code: store.settings.currencyCode))
                     .font(DS.Typeface.title3)
-                    .foregroundStyle(entries.first?.kind == .income ? DS.Palette.success : DS.Palette.textPrimary)
-                Button(addHelp, systemImage: "plus", action: add)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.icon)
-                    .help(addHelp)
+                    .foregroundStyle(isIncoming ? DS.Palette.success : DS.Palette.textPrimary)
+                if let add {
+                    Button(addHelp, systemImage: "plus", action: add)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.icon)
+                        .help(addHelp)
+                }
             }
             ForEach(entries) { entry in
                 ScheduledPaymentRow(store: store, entry: entry)
@@ -437,8 +447,20 @@ private struct ScheduledPaymentRow: View {
     }
 
     private var isRefund: Bool { entry.kind == .income }
+    /// A split expense that already posted; the row stands for the money still to come back.
+    private var isWaiting: Bool { store.isWaitingForReimbursement(entry) }
+    private var isIncoming: Bool { isRefund || isWaiting }
 
-    private var receivedTitle: String { isRefund ? "Mark as received" : "Mark as paid" }
+    private var receivedTitle: String { isIncoming ? "Mark as received" : "Mark as paid" }
+
+    private var editHelp: String {
+        if isWaiting { return "Edit split expense" }
+        return isRefund ? "Edit scheduled refund" : "Edit scheduled payment"
+    }
+
+    private func markDone() {
+        if isWaiting { store.markReimbursed(entry) } else { store.markScheduledPaid(entry) }
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -452,7 +474,7 @@ private struct ScheduledPaymentRow: View {
                 DetailLine([account?.name ?? "Deleted account", store.formattedDate(entry.date)])
             }
             Spacer()
-            if !isRefund {
+            if !isIncoming {
                 Toggle(
                     "Set aside",
                     isOn: Binding(
@@ -464,14 +486,12 @@ private struct ScheduledPaymentRow: View {
                 .help("Take this payment out of available cash now, before it posts")
             }
             Text(
-                isRefund ? entry.amount : -entry.amount,
+                isWaiting ? entry.splitAmount : isRefund ? entry.amount : -entry.amount,
                 format: .currency(code: store.currencyCode(forAccountID: entry.accountID))
             )
             .font(DS.Typeface.small.weight(.semibold))
-            .foregroundStyle(isRefund ? DS.Palette.success : DS.Palette.textPrimary)
-            Button(receivedTitle, systemImage: "checkmark.circle") {
-                store.markScheduledPaid(entry)
-            }
+            .foregroundStyle(isIncoming ? DS.Palette.success : DS.Palette.textPrimary)
+            Button(receivedTitle, systemImage: "checkmark.circle", action: markDone)
             .labelStyle(.iconOnly)
             .buttonStyle(.icon)
             .help(receivedTitle)
@@ -480,14 +500,12 @@ private struct ScheduledPaymentRow: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.icon)
-            .help(isRefund ? "Edit scheduled refund" : "Edit scheduled payment")
+            .help(editHelp)
         }
         .contextMenu {
             Button("Edit", systemImage: "pencil") { router.sheet = .editEntry(entry) }
-            Button(receivedTitle, systemImage: "checkmark.circle") {
-                store.markScheduledPaid(entry)
-            }
-            Button("Delete", systemImage: "trash", role: .destructive) {
+            Button(receivedTitle, systemImage: "checkmark.circle", action: markDone)
+            Button(isWaiting ? "Delete expense" : "Delete", systemImage: "trash", role: .destructive) {
                 store.deleteEntry(entry, undoManager: undoManager)
             }
         }
@@ -549,9 +567,9 @@ private struct RecentRow: View {
                 entry.displayNote, showsBothSides ? "" : account?.name ?? "Deleted account",
                 dayTitle(entry.date),
             ],
-            amount: store.signedAmount(entry),
+            amount: entry.reimbursesID == nil ? store.signedAmount(entry) : entry.amount,
             currencyCode: store.currencyCode(forAccountID: entry.accountID),
-            neutralAmount: showsBothSides
+            neutralAmount: showsBothSides || entry.reimbursesID != nil
         )
         .contentShape(Rectangle())
         .onTapGesture {

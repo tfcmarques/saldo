@@ -357,14 +357,22 @@ struct LedgerEntry: Identifiable, Hashable {
     var debtAmount: Double = 0
     /// Pending payments with this off stay out of available cash and the other current totals.
     var countsInAvailable: Bool = true
+    /// The part of a split expense that others pay back. `amount` stays the full amount paid.
+    var splitAmount: Double = 0
+    /// Set on money received back: the split expense it belongs to.
+    var reimbursesID: UUID?
 
     var isTransfer: Bool { transferID != nil }
+
+    /// What counts as spending or income: your share of a split, and nothing for money paid back.
+    var countedAmount: Double { reimbursesID == nil ? amount - splitAmount : 0 }
 
     init(
         kind: EntryKind, category: String, note: String, amount: Double, date: Date,
         accountID: UUID,
         transferID: UUID? = nil, spareChangeTransferID: UUID? = nil, source: EntrySource = .manual,
-        debtID: UUID? = nil, debtAmount: Double = 0, countsInAvailable: Bool = true
+        debtID: UUID? = nil, debtAmount: Double = 0, countsInAvailable: Bool = true,
+        splitAmount: Double = 0, reimbursesID: UUID? = nil
     ) {
         id = UUID()
         self.kind = kind
@@ -379,6 +387,8 @@ struct LedgerEntry: Identifiable, Hashable {
         self.debtID = debtID
         self.debtAmount = debtAmount
         self.countsInAvailable = countsInAvailable
+        self.splitAmount = splitAmount
+        self.reimbursesID = reimbursesID
     }
 }
 

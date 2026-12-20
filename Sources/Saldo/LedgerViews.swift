@@ -76,10 +76,11 @@ struct LedgerView: View {
                 icon: categoryIcon(for: $0.key),
                 color: categoryColor(for: $0.key),
                 amount: $0.value.reduce(0) {
-                    $0 + store.toBase($1.amount, accountID: $1.accountID)
+                    $0 + store.toBase($1.countedAmount, accountID: $1.accountID)
                 }
             )
         }
+        .filter { $0.amount > 0 }
         .sorted { $0.amount > $1.amount }
     }
 
@@ -113,7 +114,9 @@ struct LedgerView: View {
                             filters(net: netTotal(of: filtered), count: shown.count)
                         }
 
-                        if !store.scheduledEntries.isEmpty {
+                        if !store.scheduledEntries.isEmpty
+                            || !store.waitingReimbursements().isEmpty
+                        {
                             Section {
                                 ScheduledPaymentsCard(store: store)
                                     .listRowInsets(EdgeInsets())
@@ -397,6 +400,7 @@ private struct EntryRow: View {
 
     private var details: [String] {
         var parts = showsBothSides ? [entry.displayNote] : [entry.displayNote, accountName]
+        if entry.splitAmount > 0 { parts.append("Paid \(formatted(entry.amount))") }
         if entry.source == .interest || entry.source == .recurring { parts.append("Automatic") }
         return parts
     }
@@ -410,6 +414,22 @@ private struct EntryRow: View {
         return (leg.amount.formatted(.currency(code: store.currencyCode(for: account))), account.name)
     }
 
+    private func formatted(_ amount: Double) -> String {
+        amount.formatted(.currency(code: store.currencyCode(forAccountID: entry.accountID)))
+    }
+
+    private var statusBadge: StatusBadge? {
+        if store.isPending(entry) {
+            return StatusBadge(text: "Scheduled", systemImage: "clock", tone: .warning)
+        }
+        guard store.isWaitingForReimbursement(entry) else { return nil }
+        return StatusBadge(
+            text: "\(formatted(entry.splitAmount)) to come back", systemImage: "clock",
+            tone: .warning)
+    }
+
+    private var isReimbursement: Bool { entry.reimbursesID != nil }
+
     private var canEdit: Bool { !entry.isTransfer || store.transferLegs(of: entry) != nil }
 
     var body: some View {
@@ -418,14 +438,13 @@ private struct EntryRow: View {
             tint: entry.isTransfer ? DS.Palette.textSecondary : categoryColor.color,
             title: store.title(for: entry, bothSides: showsBothSides),
             details: details,
-            amount: store.signedAmount(entry),
+            amount: isReimbursement ? entry.amount : store.signedAmount(entry),
             currencyCode: store.currencyCode(forAccountID: entry.accountID),
-            badge: store.isPending(entry)
-                ? StatusBadge(text: "Scheduled", systemImage: "clock", tone: .warning) : nil,
+            badge: statusBadge,
             accessoryBadge: spareChangeSaved.map {
                 StatusBadge(text: "\($0.amount) saved", systemImage: "centsign.circle", tone: .success)
             },
-            neutralAmount: showsBothSides)
+            neutralAmount: showsBothSides || isReimbursement)
         .background(
             DS.Palette.textPrimary.opacity(isHovered && canEdit ? 0.04 : 0),
             in: RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
@@ -447,6 +466,11 @@ private struct EntryRow: View {
                     systemImage: "checkmark.circle"
                 ) {
                     store.markScheduledPaid(entry)
+                }
+            }
+            if store.isWaitingForReimbursement(entry) {
+                Button("Mark as received", systemImage: "checkmark.circle") {
+                    store.markReimbursed(entry)
                 }
             }
             Button(
@@ -745,6 +769,9 @@ struct AddEntrySheet: View {
     /// Bumped by "Add another" to rebuild the amount field empty and focused.
     @State private var formRound = 0
     @State private var countsInAvailable: Bool
+    @State private var isSplit: Bool
+    @State private var splitAmount: Double
+    @State private var isSplitValid = true
 
     /// Picker value that opens the New category sheet instead of selecting a category.
     private static let newCategoryTag = "\u{0}new"
@@ -775,6 +802,21 @@ struct AddEntrySheet: View {
         _spareChangeAccountID = State(
             initialValue: existingSpareChange?.destination.accountID ?? defaultAccountID)
         _countsInAvailable = State(initialValue: entry?.countsInAvailable ?? true)
+        _isSplit = State(initialValue: (entry?.splitAmount ?? 0) > 0)
+        _splitAmount = State(initialValue: entry?.splitAmount ?? 0)
+    }
+
+    /// A split whose money already came back; its reimbursement now sets the split.
+    private var isReimbursed: Bool {
+        entry.map { store.reimbursement(for: $0) != nil } ?? false
+    }
+
+    private var splitIsReady: Bool {
+        kind != .expense || !isSplit || (isSplitValid && splitAmount > 0 && splitAmount <= amount)
+    }
+
+    private func half(of amount: Double) -> Double {
+        AmountExpression.rounded(amount / 2, fractionDigits: 2)
     }
 
     private var amountCurrency: String {
@@ -813,6 +855,7 @@ struct AddEntrySheet: View {
                 ForEach(EntryKind.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
+            .disabled(isReimbursed || entry?.reimbursesID != nil)
             AmountField(
                 "Amount (\(amountCurrency))", value: $amount, currencyCode: amountCurrency,
                 isValid: $isAmountValid, focusesOnAppear: true
@@ -836,6 +879,7 @@ struct AddEntrySheet: View {
             TextField("Description", text: $note, prompt: Text("Optional"))
             if showsSpareChange {
                 spareChangeSection
+                if entry?.debtID == nil { splitSection }
             }
             DatePicker("Date", selection: $date, displayedComponents: .date)
             if schedulesPayment {
@@ -911,6 +955,13 @@ struct AddEntrySheet: View {
             isAddingCategory = true
         }
         .onChange(of: accountID) { _, _ in alignSpareChangeAccount() }
+        .onChange(of: amount) { old, new in
+            // The split stays even until another amount is typed.
+            if !isReimbursed, splitAmount == half(of: old) { splitAmount = half(of: new) }
+        }
+        .onChange(of: isSplit) {
+            if isSplit, splitAmount == 0 { splitAmount = half(of: amount) }
+        }
         .onChange(of: kind) { oldKind, _ in
             if kind != .expense { spareChangeEnabled = false }
             if entry == nil, category.isEmpty || category == lastUsedCategory(for: oldKind) {
@@ -934,12 +985,13 @@ struct AddEntrySheet: View {
     private var canSave: Bool {
         accountID != nil
             && !category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && isAmountValid && amount > 0 && spareChangeIsReady
+            && isAmountValid && amount > 0 && spareChangeIsReady && splitIsReady
     }
 
     /// An amount or description typed here that closing the sheet would lose.
     private var hasUnsavedInput: Bool {
         amount != (entry?.amount ?? 0) || note != (entry?.note ?? "")
+            || (isSplit ? splitAmount : 0) != (entry?.splitAmount ?? 0)
     }
 
     private func cancel() {
@@ -951,6 +1003,8 @@ struct AddEntrySheet: View {
         save()
         amount = 0
         note = ""
+        isSplit = false
+        splitAmount = 0
         formRound += 1
     }
 
@@ -961,20 +1015,21 @@ struct AddEntrySheet: View {
                 entry, kind: kind, category: category, note: note, amount: amount,
                 date: date, accountID: accountID,
                 spareChangeAccountID: spareChangeEnabled ? spareChangeAccountID : nil,
-                countsInAvailable: countsInAvailable)
+                countsInAvailable: countsInAvailable, splitAmount: isSplit ? splitAmount : 0)
         } else {
             store.addEntry(
                 kind: kind, category: category, note: note, amount: amount,
                 date: date, accountID: accountID,
                 spareChangeAccountID: spareChangeEnabled ? spareChangeAccountID : nil,
-                countsInAvailable: countsInAvailable)
+                countsInAvailable: countsInAvailable, splitAmount: isSplit ? splitAmount : 0)
         }
     }
 
     /// Empty when nothing of this kind was entered yet, so a category is never picked silently.
     private func lastUsedCategory(for kind: EntryKind) -> String {
         let name = store.entries.first {
-            $0.kind == kind && !$0.isTransfer && $0.debtID == nil && $0.source == .manual
+            $0.kind == kind && !$0.isTransfer && $0.debtID == nil && $0.reimbursesID == nil
+                && $0.source == .manual
         }?.category ?? ""
         return store.categories.contains { $0.name == name } ? name : ""
     }
@@ -1009,6 +1064,31 @@ struct AddEntrySheet: View {
                     .formHint()
             }
         }
+    }
+
+    private var splitSection: some View {
+        Section {
+            Toggle("Split this bill", isOn: $isSplit)
+                .disabled(isReimbursed)
+            if isSplit {
+                AmountField(
+                    "To be reimbursed (\(amountCurrency))", value: $splitAmount,
+                    currencyCode: amountCurrency, isValid: $isSplitValid
+                )
+                .disabled(isReimbursed)
+                Text(splitSummary)
+                    .formHint()
+            }
+        }
+    }
+
+    private var splitSummary: String {
+        if splitAmount > amount { return "This is more than the amount you paid" }
+        let share = (amount - splitAmount).formatted(.currency(code: amountCurrency))
+        if isReimbursed {
+            return "Your share is \(share). To change the split, edit or delete its reimbursement."
+        }
+        return "Your share is \(share), and only that counts as spending. The rest waits in the Ledger until you mark it as received."
     }
 
     private var spareChangeSummary: String {

@@ -101,6 +101,7 @@ extension LedgerStore {
             kind: .expense, category: "Utilities", note: "Internet", amount: 35,
             date: calendar.date(byAdding: .day, value: 5, to: .now) ?? .now,
             accountID: everyday.id)
+        seedSplitExpenses(paidFrom: everyday, spareChangeInto: savings, day: day)
         _ = addBill(name: "Rent", amount: 950)
         _ = addBill(name: "Phone", amount: 18)
         _ = addDebt(
@@ -113,6 +114,50 @@ extension LedgerStore {
         } catch {
             saveError = error.localizedDescription
         }
+    }
+
+    /// One split that was paid back and one still waiting. The asserts check the arithmetic.
+    private func seedSplitExpenses(
+        paidFrom account: Account, spareChangeInto savings: Account, day: (Int) -> Date
+    ) {
+        func thisMonth() -> MonthlyFlow? { monthlyFlows(months: 1).first }
+        func near(_ lhs: Double, _ rhs: Double) -> Bool { abs(lhs - rhs) < 0.001 }
+        let flow = thisMonth()
+        let balanceBefore = balance(for: account)
+        let worthBefore = netWorth
+
+        addEntry(
+            kind: .expense, category: "Groceries", note: "Weekly shop", amount: 50, date: .now,
+            accountID: account.id, spareChangeAccountID: savings.id, splitAmount: 25)
+        guard let shop = waitingReimbursements().first else { return assertionFailure() }
+        // 50 paid and 1 saved leave the account, but only your 25 is spent.
+        assert(near(balance(for: account), balanceBefore - 51))
+        assert(near(thisMonth()?.expenses ?? 0, (flow?.expenses ?? 0) + 25))
+        assert(near(netWorth, worthBefore - 25))
+
+        markReimbursed(shop)
+        assert(waitingReimbursements().isEmpty)
+        assert(near(balance(for: account), balanceBefore - 26))
+        assert(near(thisMonth()?.income ?? 0, flow?.income ?? 0))
+        assert(near(thisMonth()?.expenses ?? 0, (flow?.expenses ?? 0) + 25))
+        assert(near(netWorth, worthBefore - 25))
+
+        // 20 came back instead of 25, so your share is 30.
+        guard let paidBack = reimbursement(for: shop) else { return assertionFailure() }
+        func receive(_ amount: Double) {
+            updateEntry(
+                reimbursement(for: shop) ?? paidBack, kind: .income, category: paidBack.category,
+                note: paidBack.note, amount: amount, date: paidBack.date,
+                accountID: paidBack.accountID, splitAmount: 0)
+        }
+        receive(20)
+        assert(near(thisMonth()?.expenses ?? 0, (flow?.expenses ?? 0) + 30))
+        assert(near(netWorth, worthBefore - 30))
+        receive(25)
+
+        addEntry(
+            kind: .expense, category: "Eating out", note: "Dinner for two", amount: 64, date: day(1),
+            accountID: account.id, splitAmount: 32)
     }
 }
 
@@ -240,6 +285,9 @@ extension LedgerStore {
                 ]
                 if let entry = store.entries.first(where: { !$0.isTransfer }) {
                     sheets.append(("EditEntry", .editEntry(entry)))
+                }
+                if let split = store.waitingReimbursements().first {
+                    sheets.append(("EditSplit", .editEntry(split)))
                 }
                 if let debt = store.debts.first {
                     sheets += [("DebtDetail", .debtDetail(debt.id)), ("PayDebt", .payDebt(debt))]

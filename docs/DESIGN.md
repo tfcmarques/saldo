@@ -180,8 +180,11 @@ when an outline version exists (`Symbol.outline`).
   entries by day (`dayTitle`: "Today", "Yesterday", "Friday, 6 November") with the day's
   net on the right when the day has more than one row.
 - **Ledger page.** Top to bottom: the net figure, one row of filters (range, account,
-  activity, category), scheduled payments, the category totals toggle, then the days.
-  Everything scrolls together.
+  activity, category), money waiting to come back and scheduled payments, the category
+  totals toggle, then the days. Everything scrolls together.
+- **A split expense shows your share.** The full amount is a detail ("Paid €50,00"), and a
+  `warning` badge says what is still to come back. The money received is its own row, with no
+  sign or colour, because it is not income.
 - **Transfers are one row** wherever every account is in view (the Ledger with no account
   or activity filter, Recent activity): "Everyday to Rainy day", amount with no sign or
   colour. Filtering to one account shows that account's side with its sign.

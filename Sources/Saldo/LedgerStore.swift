@@ -220,7 +220,7 @@ final class LedgerStore {
 
     func addEntry(
         kind: EntryKind, category: String, note: String, amount: Double, date: Date, accountID: UUID,
-        spareChangeAccountID: UUID? = nil, countsInAvailable: Bool = true
+        spareChangeAccountID: UUID? = nil, countsInAvailable: Bool = true, splitAmount: Double = 0
     ) {
         let category = normalized(category)
         guard !category.isEmpty else { return }
@@ -253,7 +253,8 @@ final class LedgerStore {
             LedgerEntry(
                 kind: kind, category: category, note: normalizedNote, amount: amount, date: day,
                 accountID: accountID, spareChangeTransferID: spareChangeTransferID,
-                countsInAvailable: countsInAvailable))
+                countsInAvailable: countsInAvailable,
+                splitAmount: kind == .expense ? splitAmount : 0))
         if canSaveSpareChange {
             execute("COMMIT")
         }
@@ -286,7 +287,7 @@ final class LedgerStore {
         deleteEntries([entry], undoManager: undoManager)
     }
 
-    /// Deletes the entries with their transfer and spare-change legs. Undo puts the same rows back.
+    /// Deletes the entries with their transfer and spare-change legs and reimbursement. Undo puts the same rows back.
     @MainActor func deleteEntries(_ targets: [LedgerEntry], undoManager: UndoManager? = nil) {
         var seen = Set<UUID>()
         let rows = targets.flatMap(rowsRemoved(with:)).filter { seen.insert($0.id).inserted }
@@ -301,6 +302,7 @@ final class LedgerStore {
         if let spareChangeTransferID = spareChangeLegs(for: entry)?.source.transferID {
             rows += entries.filter { $0.transferID == spareChangeTransferID }
         }
+        if let reimbursement = reimbursement(for: entry) { rows.append(reimbursement) }
         return rows
     }
 
@@ -688,6 +690,8 @@ final class LedgerStore {
         addColumnIfMissing("entries", "debt_id", "TEXT NOT NULL DEFAULT ''")
         addColumnIfMissing("entries", "debt_amount", "REAL NOT NULL DEFAULT 0")
         addColumnIfMissing("entries", "counts_in_available", "INTEGER NOT NULL DEFAULT 1")
+        addColumnIfMissing("entries", "split_amount", "REAL NOT NULL DEFAULT 0")
+        addColumnIfMissing("entries", "reimburses_id", "TEXT NOT NULL DEFAULT ''")
         execute(
             "CREATE TABLE IF NOT EXISTS debts (id TEXT PRIMARY KEY, name TEXT NOT NULL, direction TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', principal REAL NOT NULL, currency TEXT NOT NULL DEFAULT '', icon TEXT NOT NULL DEFAULT 'person.fill', color TEXT NOT NULL DEFAULT 'orange', started_at REAL NOT NULL, created_at REAL NOT NULL, sort_order REAL NOT NULL DEFAULT 0)"
         )
@@ -763,7 +767,7 @@ final class LedgerStore {
 
     private func loadEntries() -> [LedgerEntry] {
         query(
-            "SELECT id, kind, category, note, amount, date, account_id, transfer_id, source, spare_change_id, debt_id, debt_amount, counts_in_available FROM entries ORDER BY date DESC, rowid DESC"
+            "SELECT id, kind, category, note, amount, date, account_id, transfer_id, source, spare_change_id, debt_id, debt_amount, counts_in_available, split_amount, reimburses_id FROM entries ORDER BY date DESC, rowid DESC"
         ) { statement -> LedgerEntry? in
             guard let id = uuid(at: 0, from: statement),
                 let accountID = uuid(at: 6, from: statement)
@@ -781,7 +785,9 @@ final class LedgerStore {
                 source: EntrySource(rawValue: text(at: 8, from: statement)) ?? .manual,
                 debtID: UUID(uuidString: text(at: 10, from: statement)),
                 debtAmount: sqlite3_column_double(statement, 11),
-                countsInAvailable: sqlite3_column_int(statement, 12) != 0
+                countsInAvailable: sqlite3_column_int(statement, 12) != 0,
+                splitAmount: sqlite3_column_double(statement, 13),
+                reimbursesID: UUID(uuidString: text(at: 14, from: statement))
             )
         }.compactMap { $0 }
     }
@@ -914,14 +920,15 @@ final class LedgerStore {
 
     func insertEntry(_ entry: LedgerEntry) {
         execute(
-            "INSERT INTO entries (id, kind, category, note, amount, date, account_id, transfer_id, source, spare_change_id, debt_id, debt_amount, counts_in_available) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO entries (id, kind, category, note, amount, date, account_id, transfer_id, source, spare_change_id, debt_id, debt_amount, counts_in_available, split_amount, reimburses_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             bindings: [
                 .text(entry.id.uuidString), .text(entry.kind.rawValue), .text(entry.category),
                 .text(entry.note), .double(entry.amount), .double(entry.date.timeIntervalSince1970),
                 .text(entry.accountID.uuidString), .text(entry.transferID?.uuidString ?? ""),
                 .text(entry.source.rawValue), .text(entry.spareChangeTransferID?.uuidString ?? ""),
                 .text(entry.debtID?.uuidString ?? ""), .double(entry.debtAmount),
-                .double(entry.countsInAvailable ? 1 : 0),
+                .double(entry.countsInAvailable ? 1 : 0), .double(entry.splitAmount),
+                .text(entry.reimbursesID?.uuidString ?? ""),
             ]
         )
     }
@@ -1161,7 +1168,8 @@ extension LedgerEntry {
     fileprivate init(
         id: UUID, kind: EntryKind, category: String, note: String, amount: Double, date: Date,
         accountID: UUID, transferID: UUID?, spareChangeTransferID: UUID?, source: EntrySource,
-        debtID: UUID?, debtAmount: Double, countsInAvailable: Bool
+        debtID: UUID?, debtAmount: Double, countsInAvailable: Bool, splitAmount: Double,
+        reimbursesID: UUID?
     ) {
         self.id = id
         self.kind = kind
@@ -1176,5 +1184,7 @@ extension LedgerEntry {
         self.debtID = debtID
         self.debtAmount = debtAmount
         self.countsInAvailable = countsInAvailable
+        self.splitAmount = splitAmount
+        self.reimbursesID = reimbursesID
     }
 }

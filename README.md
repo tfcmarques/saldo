@@ -26,6 +26,7 @@ A private, native macOS app for tracking accounts, spending, debts and monthly b
   - [Installation](#installation)
   - [Configuration](#configuration)
 - [Usage](#usage)
+  - [Split a bill](#split-a-bill)
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
 - [Running tests](#running-tests)
@@ -58,7 +59,7 @@ your Mac password, and nothing is sent to a server.
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/ledger.png" alt="Ledger grouped by day with search, filters and a scheduled payment">
+      <img src="docs/images/ledger.png" alt="Ledger grouped by day with search, filters, a split bill waiting for reimbursement and a scheduled payment">
       <br><sub><b>Ledger</b>: entries grouped by day, with search and filters</sub>
     </td>
     <td align="center" width="50%">
@@ -77,6 +78,7 @@ your Mac password, and nothing is sent to a server.
 - 🧾 **Ledger:** income, expenses and transfers grouped by day, with search (⌘F), filters by date, account, type and category, and undo (⌘Z) for deletions.
 - 🗓️ **Scheduled payments and refunds:** set money aside now for something that posts on a later date.
 - 🪙 **Spare change:** round an expense up to the next whole unit, times a multiplier you pick, and move the difference into a savings account.
+- 👥 **Split bills:** count only your share of an expense, and mark the rest as received when it is paid back.
 - 📈 **Update value:** match an account to its real balance; Saldo records the gain or loss.
 - 🤝 **Debts:** track money you owe or are owed, and record payments from your accounts.
 - ✅ **Monthly bills:** a checklist of what repeats each month that shows what is left, without creating ledger entries.
@@ -139,7 +141,8 @@ only work in **debug** builds; release builds ignore them.
    as tax savings.
 2. **Record what happens.** Click **New entry** (⌘N) to add income or an expense, or use
    **Transfer** (⇧⌘N) to move money between accounts. A future date turns the entry into a
-   scheduled payment.
+   scheduled payment. To share an expense with someone, see
+   [Split a bill](#split-a-bill).
 3. **Keep balances true.** When an account's real balance differs, use **Update value** and
    enter what the account holds now.
 4. **Track debts.** On Accounts, click **Add debt**. Click a debt to see what is left and to
@@ -160,6 +163,35 @@ SALDO_TEST_DATA_DIR=/tmp/saldo-test .build/debug/Saldo
 
 The linker flags record the real SDK version in the binary, as `scripts/build-app.sh` does.
 Without them sheets come out short; see [Troubleshooting](#troubleshooting).
+
+### Split a bill
+
+Use this when you pay for something and someone pays you part of it back. Say you spend
+€50 on groceries and get €25 back:
+
+1. Add the €50 expense and turn on **Split this bill**. Saldo suggests half; type another
+   amount under **To be reimbursed** if you split it differently.
+2. The entry shows €25, your share, with "Paid €50,00" beside it. The other €25 appears
+   under **Waiting for reimbursement** at the top of the Ledger.
+3. When the money arrives, click **Mark as received**, the tick on that row. It is added to
+   the account you paid from.
+
+What each figure counts:
+
+| Figure | Before you are paid back | After |
+|---|---|---|
+| Spending, by month and by category | €25 | €25 |
+| Income | €0 | €0 |
+| Account balance | €50 lower | €25 lower |
+| Spare change | Rounded up from €50 | Unchanged |
+| Net worth | €25 lower, because you are owed the rest | €25 lower |
+
+- **An expense you already added:** open it and turn on the split. If you also recorded the
+  payback as income, delete that entry so it is not counted twice.
+- **Paid back a different amount, or into another account:** edit the Reimbursement entry.
+  Your share adjusts to what you received.
+- **Marked by mistake:** delete the Reimbursement entry and the expense waits again.
+- **CSV export:** Amount is what was paid, and Share is what counts as yours.
 
 ## Tech stack
 

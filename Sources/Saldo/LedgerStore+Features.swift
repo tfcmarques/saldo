@@ -62,16 +62,22 @@ extension LedgerStore {
         accounts.reduce(0) { $0 + baseBalance(for: $1) }
     }
 
-    /// Account balances, minus what you still owe, plus what is still owed to you.
+    /// Account balances, minus what you still owe, plus what is still owed to you, split
+    /// expenses included.
     var netWorth: Double {
         netWorth(before: .distantFuture)
     }
 
     func netWorth(before date: Date) -> Double {
-        let cash = accounts.filter(\.countsInNetWorth).reduce(0) {
+        let counted = accounts.filter(\.countsInNetWorth)
+        let cash = counted.reduce(0) {
             $0 + toBase(balance(for: $1, before: date), in: currencyCode(for: $1))
         }
-        return cash + debts.reduce(0) { $0 + signedRemaining(for: $1, before: date) }
+        let countedIDs = Set(counted.map(\.id))
+        let owedBack = waitingReimbursements(before: date)
+            .filter { countedIDs.contains($0.accountID) }
+            .reduce(0) { $0 + toBase($1.splitAmount, accountID: $1.accountID) }
+        return cash + owedBack + debts.reduce(0) { $0 + signedRemaining(for: $1, before: date) }
     }
 
     func balance(for account: Account, before date: Date) -> Double {
@@ -112,8 +118,9 @@ extension LedgerStore {
             .map(\.element)
     }
 
+    /// `countedAmount` with its sign. Balances use the full `amount` instead.
     func signedAmount(_ entry: LedgerEntry) -> Double {
-        entry.kind == .income ? entry.amount : -entry.amount
+        entry.kind == .income ? entry.countedAmount : -entry.countedAmount
     }
 
     func setExchangeRate(code: String, rate: Double) {
@@ -144,7 +151,7 @@ extension LedgerStore {
     func updateEntry(
         _ entry: LedgerEntry, kind: EntryKind, category: String, note: String, amount: Double,
         date: Date, accountID: UUID, spareChangeAccountID: UUID? = nil,
-        countsInAvailable: Bool = true
+        countsInAvailable: Bool = true, splitAmount: Double
     ) {
         let category = normalized(category)
         guard !category.isEmpty else { return }
@@ -187,14 +194,26 @@ extension LedgerStore {
         }
         let nextDebtAmount = refreshedDebtAmount(for: entry, amount: amount, accountID: accountID)
         execute(
-            "UPDATE entries SET kind = ?, category = ?, note = ?, amount = ?, date = ?, account_id = ?, spare_change_id = ?, debt_amount = ?, counts_in_available = ? WHERE id = ?",
+            "UPDATE entries SET kind = ?, category = ?, note = ?, amount = ?, date = ?, account_id = ?, spare_change_id = ?, debt_amount = ?, counts_in_available = ?, split_amount = ? WHERE id = ?",
             bindings: [
                 .text(kind.rawValue), .text(category), .text(normalizedNote), .double(amount),
                 .double(day.timeIntervalSince1970), .text(accountID.uuidString),
                 .text(linkedTransferID?.uuidString ?? ""), .double(nextDebtAmount),
-                .double(countsInAvailable ? 1 : 0), .text(entry.id.uuidString),
+                .double(countsInAvailable ? 1 : 0), .double(kind == .expense ? splitAmount : 0),
+                .text(entry.id.uuidString),
             ]
         )
+        // Getting back more or less than planned changes your share of the split.
+        if let expense = entries.first(where: { $0.id == entry.reimbursesID }),
+            amount != entry.amount || accountID != entry.accountID
+        {
+            let received = convertedTransferAmount(amount, from: accountID, to: expense.accountID)
+            execute(
+                "UPDATE entries SET split_amount = ? WHERE id = ?",
+                bindings: [
+                    .double(min(received, expense.amount)), .text(expense.id.uuidString),
+                ])
+        }
         execute("COMMIT")
         reload()
     }
@@ -301,6 +320,7 @@ extension LedgerStore {
         if let debtID = entry.debtID, let debt = debts.first(where: { $0.id == debtID }) {
             return debt.direction == .iOwe ? "Payment to \(debt.name)" : "Payment from \(debt.name)"
         }
+        if entry.reimbursesID != nil { return "Reimbursement" }
         guard entry.isTransfer else { return entry.category }
         func name(_ leg: LedgerEntry?) -> String? {
             leg.flatMap { leg in accounts.first { $0.id == leg.accountID }?.name }
@@ -427,16 +447,19 @@ extension LedgerStore {
         formatter.dateFormat = "dd-MM-yyyy"
         let accountsByID = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0) })
 
-        var lines = ["Flow,Account,Category,Amount,Description,Date,Currency,TransferID"]
-        for entry in entries.sorted(by: { $0.date < $1.date }) {
-            let account = accountsByID[entry.accountID]
-            let amount = String(format: "%.4f", entry.amount)
+        var lines = ["Flow,Account,Category,Amount,Description,Date,Currency,TransferID,Share"]
+        func number(_ value: Double) -> String {
+            String(format: "%.4f", value)
                 .replacingOccurrences(of: #"0+$"#, with: "", options: .regularExpression)
                 .replacingOccurrences(of: #"\.$"#, with: "", options: .regularExpression)
+        }
+        for entry in entries.sorted(by: { $0.date < $1.date }) {
+            let account = accountsByID[entry.accountID]
             let fields = [
-                entry.kind.rawValue, account?.name ?? "", entry.category, amount, entry.note,
+                entry.kind.rawValue, account?.name ?? "", entry.category, number(entry.amount),
+                entry.note,
                 formatter.string(from: entry.date), account?.currencyCode ?? "",
-                entry.transferID?.uuidString ?? "",
+                entry.transferID?.uuidString ?? "", number(entry.countedAmount),
             ]
             lines.append(fields.map(csvEscaped).joined(separator: ","))
         }

@@ -97,7 +97,7 @@ struct DashboardView: View {
         let receivable = store.debts
             .filter { $0.direction == .owedToMe }
             .reduce(0) { $0 + store.baseRemaining(for: $1) }
-        return (owed, receivable)
+        return (owed, receivable + store.waitingReimbursementTotal)
     }
 
     private var excludedCaption: String? {

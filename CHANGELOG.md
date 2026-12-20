@@ -11,6 +11,10 @@ bumps the last one.
 
 - Settings, Accent: choose the accent colour from the same presets as accounts and
   categories, or keep each theme's own.
+- Split a bill: say how much of an expense others will pay back. Only your share counts as
+  spending, spare change still follows the full amount paid, and the rest waits in the Ledger
+  until you mark it as received. Money paid back never counts as income.
+- The CSV export has a Share column: your part of each amount, and 0 for money paid back.
 
 ### Changed
 

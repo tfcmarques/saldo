@@ -32,7 +32,7 @@ extension LedgerStore {
             for entry in entries
             where !entry.isTransfer && !isPending(entry) && entry.source != .reconciliation
                 && interval.contains(entry.date) {
-                let value = toBase(entry.amount, accountID: entry.accountID)
+                let value = toBase(entry.countedAmount, accountID: entry.accountID)
                 if entry.kind == .income { income += value } else { expenses += value }
             }
             return MonthlyFlow(month: interval.start, income: income, expenses: expenses)
@@ -54,9 +54,10 @@ extension LedgerStore {
                     && $0.source != .reconciliation && month.contains($0.date)
             }, by: \.category
         ).mapValues { group in
-            group.reduce(0) { $0 + toBase($1.amount, accountID: $1.accountID) }
+            group.reduce(0) { $0 + toBase($1.countedAmount, accountID: $1.accountID) }
         }
-        let sorted = totals.sorted { $0.value > $1.value }
+        // A fully reimbursed category has nothing to chart.
+        let sorted = totals.filter { $0.value > 0 }.sorted { $0.value > $1.value }
         var result = sorted.prefix(limit - 1).map { item in
             CategorySpend(
                 name: item.key, amount: item.value,
@@ -124,7 +125,7 @@ extension LedgerStore {
             entry, kind: entry.kind, category: entry.category, note: entry.note,
             amount: entry.amount, date: .now, accountID: entry.accountID,
             spareChangeAccountID: spareChangeLegs(for: entry)?.destination.accountID,
-            countsInAvailable: entry.countsInAvailable)
+            countsInAvailable: entry.countsInAvailable, splitAmount: entry.splitAmount)
     }
 
     func setCountsInAvailable(_ entry: LedgerEntry, _ counts: Bool) {
