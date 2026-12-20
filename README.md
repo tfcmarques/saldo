@@ -27,6 +27,7 @@ A private, native macOS app for tracking accounts, spending, debts and monthly b
   - [Configuration](#configuration)
 - [Usage](#usage)
   - [Split a bill](#split-a-bill)
+  - [Connect Claude](#connect-claude)
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
 - [Running tests](#running-tests)
@@ -42,7 +43,8 @@ expenses and transfers across your accounts, and Saldo shows your net worth, you
 available cash and how much you have left this month once your bills are paid.
 
 Everything stays on your Mac. The database is encrypted, it only opens after Touch ID or
-your Mac password, and nothing is sent to a server.
+your Mac password, and nothing is sent to a server unless you choose to
+[connect Claude](#connect-claude).
 
 ## Screenshots
 
@@ -86,6 +88,7 @@ your Mac password, and nothing is sent to a server.
 - 🔒 **Privacy:** an AES-GCM encrypted database, Touch ID right in the lock screen or your Mac password, and auto-lock after inactivity or when the Mac sleeps.
 - 🎨 **Appearance:** light, dark, Ambient and Glass (macOS 26) themes, an accent colour you can pick or leave to the theme, and a Text size setting.
 - 💾 **Backups:** a daily encrypted backup kept for 30 days, manual backup and restore, and CSV export.
+- 🤖 **Claude:** an optional, read-only MCP server, so Claude can analyse your finances.
 - 🧮 **Calculator amounts:** type `12.50 + 3` or `100 - 10%` into any amount field.
 
 ## Getting started
@@ -193,6 +196,40 @@ What each figure counts:
 - **Marked by mistake:** delete the Reimbursement entry and the expense waits again.
 - **CSV export:** Amount is what was paid, and Share is what counts as yours.
 
+### Connect Claude
+
+Saldo includes a local [MCP](https://modelcontextprotocol.io) server, so you can ask Claude
+about your finances. Claude can read your data but never change it.
+
+> [!IMPORTANT]
+> What Claude reads (account names, balances, entries and their notes, debts and bills) is
+> sent to Anthropic as part of your conversation. Saldo itself still sends nothing.
+
+**Claude desktop app:** open Settings, Developer, Edit Config, and add `saldo` under
+`mcpServers`. Then quit and reopen Claude.
+
+```json
+{
+  "mcpServers": {
+    "saldo": {
+      "command": "/Applications/Saldo.app/Contents/MacOS/Saldo",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+**Claude Code:**
+
+```bash
+claude mcp add --scope user saldo -- /Applications/Saldo.app/Contents/MacOS/Saldo --mcp
+```
+
+Then ask, for example, "Where did my money go last month?" macOS asks for Touch ID or your
+Mac password the first time Claude reads your data, and again after it has gone unused for
+your auto-lock time (5 minutes if auto-lock is off). Saldo does not need to be open. Restart
+Claude after you update Saldo.
+
 ## Tech stack
 
 - **Swift 6** and **SwiftUI**, as a Swift Package with no third-party dependencies
@@ -210,6 +247,7 @@ saldo/
 │   ├── SaldoApp.swift       App entry, window and menu commands
 │   ├── DesignSystem.swift   Colours, type, spacing and shared components
 │   ├── LedgerStore*.swift   Data, encryption, backups and calculations
+│   ├── MCPServer.swift      Read-only server for Claude (`Saldo --mcp`)
 │   ├── *View.swift          One file per section (Dashboard, Ledger, Bills, ...)
 │   └── Resources/           In-app icon
 ├── CHANGELOG.md             What changed in each version
@@ -217,13 +255,21 @@ saldo/
 ├── scripts/
 │   ├── build-app.sh         Builds, signs and installs Saldo.app
 │   ├── draw-icon.swift      Draws the app icon
-│   └── make-icon.swift      Turns the icon into an icon set
+│   ├── make-icon.swift      Turns the icon into an icon set
+│   └── test-mcp.py          Checks the MCP server on sample data
 └── Tests/                   Reserved for tests (empty for now)
 ```
 
 ## Running tests
 
-There are no automated tests yet. `Tests/LedgerTests` exists but the package does not
+The MCP server has a check that runs on sample data, never your own:
+
+```bash
+swift build
+scripts/test-mcp.py
+```
+
+Nothing else has automated tests yet. `Tests/LedgerTests` exists but the package does not
 declare a test target.
 
 <!-- TODO: add a test target to Package.swift and document `swift test` here -->

@@ -11,6 +11,8 @@ bumps the last one.
 
 - Settings, Accent: choose the accent colour from the same presets as accounts and
   categories, or keep each theme's own.
+- Connect Claude to Saldo with a read-only MCP server (`Saldo --mcp`). It asks for Touch ID
+  or your Mac password before sharing anything. See the README to set it up.
 - Split a bill: say how much of an expense others will pay back. Only your share counts as
   spending, spare change still follows the full amount paid, and the rest waits in the Ledger
   until you mark it as received. Money paid back never counts as income.

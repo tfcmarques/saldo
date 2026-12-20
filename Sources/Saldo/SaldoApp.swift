@@ -2,6 +2,16 @@ import AppKit
 import SwiftUI
 
 @main
+enum SaldoMain {
+    static func main() {
+        if CommandLine.arguments.contains("--mcp") {
+            MCPServer.run()
+        } else {
+            SaldoApp.main()
+        }
+    }
+}
+
 struct SaldoApp: App {
     @NSApplicationDelegateAdaptor(SaldoApplicationDelegate.self) private var appDelegate
     @State private var store = LedgerStore()
