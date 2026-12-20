@@ -63,6 +63,7 @@ bumps the last one.
 - The net worth chart left out debts and money owed back, so it ended on a different number
   than the net worth figure.
 - Pointing at a bar in Cash flow could name the wrong bar.
+- `scripts/build-app.sh` failed when Command Line Tools were installed next to Xcode.
 - Entries dated the 1st were also counted in the previous month's cash flow on the Dashboard.
 - Sheets were short and scrolled when Saldo was built with Command Line Tools 27.2.
 - The Accounts header line no longer runs past the list on both sides.

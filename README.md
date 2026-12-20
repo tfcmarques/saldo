@@ -160,7 +160,7 @@ Lock Saldo at any time with ⌘L.
 To try Saldo from source on sample data, without touching your own:
 
 ```bash
-swift build -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$(xcrun --show-sdk-version)"
+swift build -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$(xcrun --sdk macosx --show-sdk-version)"
 SALDO_TEST_DATA_DIR=/tmp/saldo-test .build/debug/Saldo
 ```
 
@@ -309,6 +309,10 @@ sudo xcode-select -s /Applications/Xcode.app
 ```bash
 sudo xcodebuild -license accept
 ```
+
+**"unable to lookup item 'SDKVersion'".**
+Both Xcode and Command Line Tools are installed, and `xcrun` picked the SDK of the second.
+`scripts/build-app.sh` asks for the right one; in your own commands add `--sdk macosx`.
 
 **Sheets are too short and scroll.**
 The binary was linked without the SDK version, so macOS treats Saldo as built for macOS 14

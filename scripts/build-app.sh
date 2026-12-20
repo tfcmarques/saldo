@@ -8,6 +8,10 @@ VERSION="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || echo 
 VERSION="${VERSION#v}"
 BUILD="$(git rev-list --count HEAD)"
 
+# Ask for the SDK by name: with Command Line Tools installed next to Xcode, a plain xcrun picks
+# theirs, and Xcode cannot read its version. Set SDKROOT to use another one.
+export SDKROOT="${SDKROOT:-$(xcrun --sdk macosx --show-sdk-path)}"
+
 # Record the real SDK version in the binary. Without it the linker can write the deployment
 # target (14.0) instead, and macOS then gives the app old sheet sizing and styling.
 SDK_VERSION="$(xcrun --show-sdk-version)"
