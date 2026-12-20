@@ -27,11 +27,13 @@ extension LedgerStore {
                 let start = calendar.date(byAdding: .month, value: -offset, to: currentMonth.start),
                 let interval = calendar.dateInterval(of: .month, for: start)
             else { return nil }
+            // DateInterval.contains includes its end, which would count the 1st in two months.
+            let days = interval.start..<interval.end
             var income = 0.0
             var expenses = 0.0
             for entry in entries
             where !entry.isTransfer && !isPending(entry) && entry.source != .reconciliation
-                && interval.contains(entry.date) {
+                && days.contains(entry.date) {
                 let value = toBase(entry.countedAmount, accountID: entry.accountID)
                 if entry.kind == .income { income += value } else { expenses += value }
             }
@@ -48,10 +50,11 @@ extension LedgerStore {
 
     func categorySpending(during date: Date = .now, limit: Int = 6) -> [CategorySpend] {
         guard let month = Calendar.current.dateInterval(of: .month, for: date) else { return [] }
+        let days = month.start..<month.end
         let totals = Dictionary(
             grouping: entries.filter {
                 $0.kind == .expense && !$0.isTransfer && !isPending($0)
-                    && $0.source != .reconciliation && month.contains($0.date)
+                    && $0.source != .reconciliation && days.contains($0.date)
             }, by: \.category
         ).mapValues { group in
             group.reduce(0) { $0 + toBase($1.countedAmount, accountID: $1.accountID) }

@@ -24,6 +24,7 @@ bumps the last one.
 
 ### Fixed
 
+- Entries dated the 1st were also counted in the previous month's cash flow on the Dashboard.
 - Sheets were short and scrolled when Saldo was built with Command Line Tools 27.2.
 - The Accounts header line no longer runs past the list on both sides.
 - Add bill sits at the same height as other pages' header buttons.
