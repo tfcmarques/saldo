@@ -213,10 +213,11 @@ when it makes something easier to understand or quicker to do.
 - **What you see leads to its entries.** Clicking a category, a day, a month's bar or an
   account opens the Ledger on exactly the entries behind it (`router.openLedger(_:)`), and
   they add up to the figure that was clicked.
-- **Dashboard.** The greeting is the title, with the actions beside it. Net worth comes first,
-  as a figure and its history in one card, with today's key figures in a column at its side.
-  Then the accounts, then two rows of two cards: cash flow and spending by category, spending
-  by day and recent activity. Cards in a row share one height and stack when it gets narrow.
+- **Dashboard.** The greeting is the title, with the actions beside it. On a wide window the
+  first row is split in quarters: net worth and its history across two, then spending by day
+  and today's key figures in one each. Then the accounts, then cash flow, spending by category
+  and recent activity in thirds. Narrower, net worth keeps the key figures at its side, and the
+  other cards go two to a row. Cards in a row share one height and stack when it gets narrow.
 - **Accounts page.** Key figures for the open accounts (the total, how it moved in 30 days,
   the largest account and its share) and a ring of account types, then open accounts, debts and closed accounts in one list. Each account shows its
   last 90 days, each debt how much is paid. Clicking an account opens its entries, clicking a
@@ -238,7 +239,7 @@ when it makes something easier to understand or quicker to do.
   net on the right when the day has more than one row.
 - **Ledger page.** Top to bottom: net, money in and money out for what is listed, one row of
   filters (range, type, account, category), money waiting to come back and scheduled payments,
-  spending by category as a ring with its categories in a grid, folding away (click one to
+  spending by category as a ring with its categories in a grid, folded when the page opens (click one to
   list only it), then the days. Everything scrolls together. While a filter or a
   search is on, the waiting and scheduled card steps aside and Clear appears. The type filter
   counts income and expenses the way the charts do: no value updates, and no transfers unless
@@ -312,8 +313,9 @@ category, restoring a backup, deleting all data). Deleting entries needs no conf
 - Ink first. The net worth line is `textPrimary`, 2 pt with round caps, with a dotted line
   where the period started and one `accent` dot: today, or the day under the pointer.
 - Balances use step lines (`.stepEnd`): money holds its value until the next entry.
-- A single line has a fill below it in its own colour, fading from 16% to nothing. It is the
-  one gradient in the app. Several lines get none, so they never cover each other.
+- Every line has a fill below it in its own colour, fading to nothing: from 16% for a single
+  line, from 10% for several, so where they overlap the lines still read. It is the one
+  gradient in the app. The legend gives each line's amount today.
 - Pointing anywhere over the history reads that day's balance on a rule, with a glass
   tooltip (`ChartTooltip`). With several lines it reads the nearest one.
 - Keep the pointer's state inside the chart's own view, so a hover never rebuilds the data.

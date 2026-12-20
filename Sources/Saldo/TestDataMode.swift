@@ -252,11 +252,12 @@ extension LedgerStore {
                 guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain })
                 else { return }
                 window.alphaValue = 0
+                window.ignoresMouseEvents = true
                 // The first drawn image comes back blank; draw once and throw it away.
                 save(window, to: folder.appendingPathComponent(".warmup.png"))
                 for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
                     NSApp.appearance = NSAppearance(named: appearance)
-                    for width in [1440.0] {
+                    for width in [1440.0, 1728.0] {
                         window.setContentSize(NSSize(width: width, height: 900))
                         // Switch away first so the starting section redraws at the new size.
                         router.selection = .bills

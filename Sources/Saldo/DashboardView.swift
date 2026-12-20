@@ -87,13 +87,22 @@ struct DashboardView: View {
                         if !store.currenciesMissingRate.isEmpty { missingRateNotice }
                         topRow
                         if !store.openAccounts.isEmpty { accountCards }
-                        pair(height: 320) {
-                            CashFlowCard(store: store)
-                            CategorySpendingCard(store: store, isWide: contentWidth >= 1000)
-                        }
-                        pair(height: 348) {
-                            DailySpendingCard(store: store)
-                            RecentActivityCard(store: store)
+                        if isWideLayout {
+                            pair(height: 348) {
+                                CashFlowCard(store: store)
+                                CategorySpendingCard(
+                                    store: store, isWide: (contentWidth - DS.Space.l * 2) / 3 >= 440)
+                                RecentActivityCard(store: store)
+                            }
+                        } else {
+                            pair(height: 320) {
+                                CashFlowCard(store: store)
+                                CategorySpendingCard(store: store, isWide: contentWidth >= 1000)
+                            }
+                            pair(height: 348) {
+                                DailySpendingCard(store: store)
+                                RecentActivityCard(store: store)
+                            }
                         }
                     }
                     .padding([.horizontal, .bottom], DS.Space.xl)
@@ -150,28 +159,46 @@ struct DashboardView: View {
         .help("Open Settings to set the rate")
     }
 
+    /// Room for net worth across half the width with spending by day and the key figures in a
+    /// quarter each, and for three cards in the row under the accounts.
+    private var isWideLayout: Bool { contentWidth >= 1100 }
+
     /// Net worth with its history, and the figures for today beside it. They go under it when the
     /// window is narrow.
+    @ViewBuilder
     private var topRow: some View {
-        let isWide = contentWidth >= 820
-        let layout =
-            isWide
-            ? AnyLayout(HStackLayout(alignment: .top, spacing: DS.Space.l))
-            : AnyLayout(VStackLayout(spacing: DS.Space.l))
-        return layout {
-            NetWorthCard(
-                store: store, series: historySeries, points: historyPoints,
-                change: store.netWorth - store.netWorth(before: rangeStart ?? .distantPast),
-                excluded: excludedCaption, grouping: $historyGrouping, timeRange: $timeRange,
-                hiddenSeriesIDs: $hiddenSeriesIDs
-            )
+        if isWideLayout {
+            let quarter = (contentWidth - DS.Space.l * 2) / 4
+            HStack(alignment: .top, spacing: DS.Space.l) {
+                netWorthCard.frame(width: quarter * 2)
+                DailySpendingCard(store: store, isCompact: true).frame(width: quarter)
+                keyFigures(inColumn: true).frame(width: quarter)
+            }
             .frame(height: 440)
-            keyFigures(inColumn: isWide)
-                .frame(width: isWide ? 296 : nil, height: isWide ? 440 : nil)
+        } else {
+            let isWide = contentWidth >= 820
+            let layout =
+                isWide
+                ? AnyLayout(HStackLayout(alignment: .top, spacing: DS.Space.l))
+                : AnyLayout(VStackLayout(spacing: DS.Space.l))
+            layout {
+                netWorthCard.frame(height: 440)
+                keyFigures(inColumn: isWide)
+                    .frame(width: isWide ? 296 : nil, height: isWide ? 440 : nil)
+            }
         }
     }
 
-    /// Two cards side by side, or one above the other when the window is narrow.
+    private var netWorthCard: NetWorthCard {
+        NetWorthCard(
+            store: store, series: historySeries, points: historyPoints,
+            change: store.netWorth - store.netWorth(before: rangeStart ?? .distantPast),
+            excluded: excludedCaption, grouping: $historyGrouping, timeRange: $timeRange,
+            hiddenSeriesIDs: $hiddenSeriesIDs
+        )
+    }
+
+    /// Cards side by side with equal widths, or one above the other when the window is narrow.
     private func pair(height: CGFloat, @ViewBuilder cards: () -> some View) -> some View {
         let layout =
             contentWidth >= 760

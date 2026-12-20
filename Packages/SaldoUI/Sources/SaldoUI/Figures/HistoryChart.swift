@@ -1,7 +1,7 @@
 import Charts
 import SwiftUI
 
-/// Amounts over time as step lines, a single line with a fill fading out below it. Pointing
+/// Amounts over time as step lines, each with a fill in its colour fading out below it. Pointing
 /// anywhere reads that day. The pointer's state lives
 /// here, so moving it never rebuilds the data.
 public struct HistoryChart: View {
@@ -75,18 +75,15 @@ public struct HistoryChart: View {
                     .foregroundStyle(DS.Palette.textMuted)
                     .accessibilityHidden(true)
             }
-            if series.count == 1, let floor {
+            if let floor {
                 ForEach(points) { point in
                     AreaMark(
                         x: .value("Date", point.date),
-                        yStart: .value("Amount", floor), yEnd: .value("Amount", point.value)
+                        yStart: .value("Amount", floor), yEnd: .value("Amount", point.value),
+                        series: .value("Series", point.seriesID)
                     )
                     .interpolationMethod(.stepEnd)
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [series[0].color.opacity(0.16), series[0].color.opacity(0)],
-                            startPoint: .top, endPoint: .bottom)
-                    )
+                    .foregroundStyle(fill(for: point.seriesID))
                     .accessibilityHidden(true)
                 }
             }
@@ -138,12 +135,23 @@ public struct HistoryChart: View {
         }
     }
 
+    /// Fainter with several lines, where the fills overlap.
+    private func fill(for seriesID: String) -> LinearGradient {
+        let color = series.first { $0.id == seriesID }?.color ?? DS.Palette.textPrimary
+        let strength = series.count == 1 ? 0.16 : 0.1
+        return LinearGradient(
+            colors: [color.opacity(strength), color.opacity(0)], startPoint: .top,
+            endPoint: .bottom)
+    }
+
     /// Where the fill ends: a little under the lowest amount, so the lowest stretch still has
     /// some. Not zero, which would stretch the scale down to it.
     private var floor: Double? {
         guard let low = points.map(\.value).min(), let high = points.map(\.value).max()
         else { return nil }
-        return low - max((high - low) * 0.15, abs(low) * 0.005, 1)
+        let floor = low - max((high - low) * 0.15, abs(low) * 0.005, 1)
+        // Never below zero when nothing is: the scale would grow a negative half for nothing.
+        return low >= 0 ? max(floor, 0) : floor
     }
 
     private func marker(date: Date, value: Double) -> some ChartContent {

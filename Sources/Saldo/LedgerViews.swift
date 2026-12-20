@@ -10,17 +10,6 @@ struct LedgerView: View {
         case lastDay = "Today"
 
         var id: String { rawValue }
-
-        /// For the segments, where all five have to fit.
-        var shortLabel: String {
-            switch self {
-            case .all: "All time"
-            case .lastYear: "Year"
-            case .last30Days: "30 days"
-            case .last7Days: "7 days"
-            case .lastDay: "Today"
-            }
-        }
     }
 
     let store: LedgerStore
@@ -31,7 +20,8 @@ struct LedgerView: View {
     @State private var kind: EntryKind?
     @State private var categoryName: String?
     @State private var searchText = ""
-    @AppStorage("ledger.showsCategoryTotals", store: TestDataMode.defaults) private var showsCategoryTotals = false
+    /// Not saved: the Ledger always opens with it folded.
+    @State private var showsCategoryTotals = false
     @Environment(AppRouter.self) private var router
     @Environment(\.undoManager) private var undoManager
     @FocusState private var isSearchFocused: Bool
@@ -320,20 +310,20 @@ struct LedgerView: View {
                     .buttonStyle(.pill(.primary, compact: true))
                     .help("Stop showing only \(period.title)")
             } else {
-                SegmentedPicker(
-                    "Range", selection: $dateScope,
+                PillPicker(
+                    title: "Range", selection: $dateScope,
                     options: DateScope.allCases.reversed().map {
-                        PillOption(value: $0, label: $0.shortLabel)
-                    }
-                )
-                .help("Show entries from this period")
+                        PillOption(value: $0, label: $0.rawValue, systemImage: "calendar")
+                    },
+                    help: "Show entries from this period")
             }
-            SegmentedPicker(
-                "Type", selection: $kind,
-                options: [PillOption(value: nil, label: "Everything")]
-                    + EntryKind.allCases.map { PillOption(value: Optional($0), label: $0.rawValue) }
-            )
-            .help("Show only income or only expenses")
+            PillPicker(
+                title: "Type", selection: $kind,
+                allOption: PillOption(value: nil, label: "Income and expenses"),
+                options: EntryKind.allCases.map {
+                    PillOption(value: Optional($0), label: $0.rawValue)
+                },
+                help: "Show only income or only expenses")
             PillPicker(
                 title: "Account", selection: $accountID,
                 allOption: PillOption(value: nil, label: "All accounts"),
@@ -561,7 +551,6 @@ struct AccountsView: View {
             Text(count == 1 ? "1 account" : "\(count) accounts")
             if !closedAccounts.isEmpty { Text("\(closedAccounts.count) closed") }
         }
-        .fixedSize()
         let figures = HStack(alignment: .top, spacing: DS.Space.l) {
             figure
             Divider()

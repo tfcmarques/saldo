@@ -118,6 +118,13 @@ struct NetWorthCard: View {
                     .strikethrough(hidden)
                     .foregroundStyle(hidden ? DS.Palette.textSecondary : DS.Palette.textPrimary)
                     .lineLimit(1)
+                // Where the line ends today. A hidden line has no points to read.
+                if let last = points.last(where: { $0.seriesID == series.id }) {
+                    Text(last.value.formatted(.currency(code: code).precision(.fractionLength(0))))
+                        .font(DS.Typeface.caption.monospacedDigit())
+                        .foregroundStyle(DS.Palette.textSecondary)
+                        .lineLimit(1)
+                }
             }
             .contentShape(Rectangle())
         }

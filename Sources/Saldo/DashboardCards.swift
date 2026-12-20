@@ -169,7 +169,7 @@ struct CategorySpendingCard: View {
                         .init(
                             title: $0.name, amount: $0.amount,
                             color: $0.categoryColor?.color ?? .gray)
-                    }, totalTitle: "spent"
+                    }, totalTitle: "spent", axis: isWide ? .horizontal : .vertical
                 ) {
                     $0.formatted(.currency(code: code))
                 } pick: { part in
@@ -190,6 +190,8 @@ struct CategorySpendingCard: View {
 /// When money goes out, day by day. Clicking a day opens its entries.
 struct DailySpendingCard: View {
     let store: LedgerStore
+    /// A narrow column: the two figures go one above the other.
+    var isCompact = false
     @Environment(AppRouter.self) private var router
 
     var body: some View {
@@ -208,7 +210,11 @@ struct DailySpendingCard: View {
                 router.openLedger(LedgerFilter(kind: .expense, period: .day(day)))
             }
             Spacer(minLength: 0)
-            HStack(alignment: .top, spacing: DS.Space.m) {
+            let layout =
+                isCompact
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: DS.Space.s))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: DS.Space.m))
+            layout {
                 KeyFigure(
                     "A day this month", amount: thisMonth.values.reduce(0, +) / Double(elapsed),
                     currencyCode: code
