@@ -75,7 +75,8 @@ them with space and tone. Use words ("Net across 24 entries", "Since 3 May"), pa
 Rules:
 - Incoming money is `success` with a `+` sign. Outgoing money stays `textPrimary` with a `−`.
 - `accent` and `danger` are both red, so context keeps them apart. `accent` is only a mark:
-  an icon, a dot, a caret. `danger` is only words and figures, and always comes with a minus
+  an icon, a dot, a caret, the bar under Left this month, the squares of spending by day.
+  `danger` is only words and figures, and always comes with a minus
   sign, a message or a "Delete" label. Never use `accent` for a figure or a message.
 - Never put `accent` on 12 pt text over glass; it does not have the contrast. Use solid ink.
 - Settings, Accent replaces Saldo's red with one of the `PaletteColor` presets
@@ -201,8 +202,10 @@ when it makes something easier to understand or quicker to do.
   window and in full screen alike. The sidebar panel starts 12 pt above that, under the
   window buttons, which puts its brand on the title's line.
 - **Controls sit next to what they change.** A filter or time range goes beside the chart
-  or list it affects, not in the page header. The dashboard's time range sits
-  under the chart in the Balance history card.
+  or list it affects, not in the page header. The net worth card's time range and what it
+  shows are two menus in its top corner.
+- **Charts start where the history does.** A range longer than the history shows only the
+  days there is something for, never the opening balance repeated back.
 - **Sidebar.** A floating glass panel, 224 pt wide and 8 pt from the window's edges. Main
   sections at the top, then Settings and Lock at the bottom, then the owner's avatar and
   name. The selected row has a 10 % ink highlight that slides between rows, `textPrimary` text
@@ -214,8 +217,8 @@ when it makes something easier to understand or quicker to do.
   as a figure and its history in one card, with today's key figures in a column at its side.
   Then the accounts, then two rows of two cards: cash flow and spending by category, spending
   by day and recent activity. Cards in a row share one height and stack when it gets narrow.
-- **Accounts page.** The total of open accounts with its last 90 days and a ring of account
-  types, then open accounts, debts and closed accounts in one list. Each account shows its
+- **Accounts page.** Key figures for the open accounts (the total, how it moved in 30 days,
+  the largest account and its share) and a ring of account types, then open accounts, debts and closed accounts in one list. Each account shows its
   last 90 days, each debt how much is paid. Clicking an account opens its entries, clicking a
   debt opens its details in a sheet. There is no separate Debts page.
 - **Categories.** Managed from the Ledger (More, then Categories), next to the entries
@@ -235,7 +238,8 @@ when it makes something easier to understand or quicker to do.
   net on the right when the day has more than one row.
 - **Ledger page.** Top to bottom: net, money in and money out for what is listed, one row of
   filters (range, type, account, category), money waiting to come back and scheduled payments,
-  the category totals toggle, then the days. Everything scrolls together. While a filter or a
+  spending by category as a ring with its categories in a grid, folding away (click one to
+  list only it), then the days. Everything scrolls together. While a filter or a
   search is on, the waiting and scheduled card steps aside and Clear appears. The type filter
   counts income and expenses the way the charts do: no value updates, and no transfers unless
   one account is in view.
@@ -262,7 +266,9 @@ when it makes something easier to understand or quicker to do.
   Description, then the date. Appearance (icon, colour) and Options (toggles) go in their
   own sections below.
 - The one amount a sheet is about (a new entry, a transfer, a debt payment, a bill, an
-  account's current value) is a large centred figure: `AmountField(isProminent: true)`. One per sheet. Other amounts are rows.
+  account's current value) is a large centred figure: `AmountField(isProminent: true)`. The
+  currency comes first and a faint 0 holds the place, with the caret after it, until a digit
+  replaces it. One per sheet. Other amounts are rows.
 - A choice of two or three short options is a `SegmentedPicker` in a `FormRow`; anything
   longer is a `Picker`. Dates are a `DayPicker` in a `FormRow`.
 - Offer the likely answer in one click: the four usual categories as chips, everything left of
@@ -306,17 +312,20 @@ category, restoring a backup, deleting all data). Deleting entries needs no conf
 - Ink first. The net worth line is `textPrimary`, 2 pt with round caps, with a dotted line
   where the period started and one `accent` dot: today, or the day under the pointer.
 - Balances use step lines (`.stepEnd`): money holds its value until the next entry.
+- A single line has a fill below it in its own colour, fading from 16% to nothing. It is the
+  one gradient in the app. Several lines get none, so they never cover each other.
 - Pointing anywhere over the history reads that day's balance on a rule, with a glass
   tooltip (`ChartTooltip`). With several lines it reads the nearest one.
 - Keep the pointer's state inside the chart's own view, so a hover never rebuilds the data.
 - Cash flow is `success` for income and ink for expenses, the same as amounts in rows.
 - The spending ring uses the categories' own colours. Pointing at a slice, or at its row,
   lifts that slice, dims the others and shows its amount and share in the middle.
-- Spending by day is a `DayHeatmap`. Its shades are quarters of the days with spending, so one
+- Spending by day is a `DayHeatmap` in the accent, read in a tooltip. Its shades are quarters of the days with spending, so one
   big day does not wash out the rest.
 - A chart ends on the figure it belongs to. The net worth line counts debts and money owed
   back, like the figure above it.
-- Account cards carry a `Sparkline` in the account's colour, over the same period as the chart.
+- Account cards show only the icon, name and balance. The net worth chart is the one place for
+  history on the Dashboard.
 - Account types use `AccountType.chartColor`. Breakdowns are optional groupings.
 - Dashed gridlines on the y axis only (`quietYAxis()`), muted labels, no area fills.
 - Closed accounts never appear on a chart. Their balance still counts in totals.

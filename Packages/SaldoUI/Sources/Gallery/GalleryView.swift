@@ -6,8 +6,7 @@ struct GalleryView: View {
     enum Page: String, CaseIterable {
         case core = "Core", actions = "Actions", choices = "Choices", sliders = "Sliders"
         case fields = "Fields", dates = "Dates", data = "Data", status = "Status"
-        case lists = "Lists", cards = "Cards", navigation = "Navigation", panels = "Panels"
-        case text = "Text", assistant = "Assistant", media = "Media", backgrounds = "Backgrounds"
+        case backgrounds = "Backgrounds"
     }
 
     @State private var page = Page.core

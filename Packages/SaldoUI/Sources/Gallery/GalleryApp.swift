@@ -14,6 +14,15 @@ struct GalleryApp: App {
 
 final class GalleryDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_: Notification) {
+        if ProcessInfo.processInfo.environment["GALLERY_SNAPSHOT_DIR"] != nil {
+            // In the background, so the person's focus stays put.
+            NSApp.setActivationPolicy(.accessory)
+            Task { @MainActor in
+                for window in NSApp.windows { window.alphaValue = 0 }
+                await GallerySnapshots.runIfRequested()
+            }
+            return
+        }
         NSApp.setActivationPolicy(.regular)
         Task { @MainActor in
             // Started from a terminal, the window is made before this is a regular app, and macOS
@@ -26,7 +35,6 @@ final class GalleryDelegate: NSObject, NSApplicationDelegate {
                 window.orderFrontRegardless()
                 break
             }
-            await GallerySnapshots.runIfRequested()
         }
     }
 }

@@ -1,7 +1,8 @@
 import Charts
 import SwiftUI
 
-/// Amounts over time as step lines. Pointing anywhere reads that day. The pointer's state lives
+/// Amounts over time as step lines, a single line with a fill fading out below it. Pointing
+/// anywhere reads that day. The pointer's state lives
 /// here, so moving it never rebuilds the data.
 public struct HistoryChart: View {
     public struct Series: Identifiable {
@@ -74,6 +75,21 @@ public struct HistoryChart: View {
                     .foregroundStyle(DS.Palette.textMuted)
                     .accessibilityHidden(true)
             }
+            if series.count == 1, let floor {
+                ForEach(points) { point in
+                    AreaMark(
+                        x: .value("Date", point.date),
+                        yStart: .value("Amount", floor), yEnd: .value("Amount", point.value)
+                    )
+                    .interpolationMethod(.stepEnd)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [series[0].color.opacity(0.16), series[0].color.opacity(0)],
+                            startPoint: .top, endPoint: .bottom)
+                    )
+                    .accessibilityHidden(true)
+                }
+            }
             ForEach(points) { point in
                 LineMark(
                     x: .value("Date", point.date), y: .value("Amount", point.value),
@@ -120,6 +136,14 @@ public struct HistoryChart: View {
                 }
             }
         }
+    }
+
+    /// Where the fill ends: a little under the lowest amount, so the lowest stretch still has
+    /// some. Not zero, which would stretch the scale down to it.
+    private var floor: Double? {
+        guard let low = points.map(\.value).min(), let high = points.map(\.value).max()
+        else { return nil }
+        return low - max((high - low) * 0.15, abs(low) * 0.005, 1)
     }
 
     private func marker(date: Date, value: Double) -> some ChartContent {

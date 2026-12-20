@@ -14,6 +14,10 @@ struct NetWorthCard: View {
     @Binding var grouping: DashboardView.HistoryGrouping
     @Binding var timeRange: DashboardView.TimeRange
     @Binding var hiddenSeriesIDs: Set<String>
+    @Environment(AppRouter.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// While counting up after unlocking.
+    @State private var countingFigure: Double?
 
     private var code: String { store.settings.currencyCode }
     private var showsNetWorth: Bool { grouping == .netWorth }
@@ -35,7 +39,8 @@ struct NetWorthCard: View {
                         .font(DS.Typeface.small)
                         .foregroundStyle(DS.Palette.textSecondary)
                     FigureText(
-                        amount: store.netWorth, currencyCode: code, font: DS.Typeface.display)
+                        amount: countingFigure ?? store.netWorth, currencyCode: code,
+                        font: DS.Typeface.display)
                     HStack(spacing: DS.Space.xs) {
                         StatusBadge(
                             text: changeText,
@@ -43,10 +48,16 @@ struct NetWorthCard: View {
                             tone: change >= 0 ? .success : .danger
                         )
                         .accessibilityLabel("\(change >= 0 ? "Up" : "Down") \(changeText)")
-                        DetailLine([timeRange.rawValue, excluded ?? ""])
+                        if let excluded { DetailLine([excluded]) }
                     }
                 }
                 Spacer(minLength: DS.Space.l)
+                PillPicker(
+                    title: "Time range", selection: $timeRange,
+                    options: DashboardView.TimeRange.allCases.reversed().map {
+                        PillOption(value: $0, label: $0.rawValue, systemImage: "calendar")
+                    },
+                    help: "How far back the chart, the change and the account lines go")
                 PillPicker(
                     title: "Show", selection: $grouping,
                     options: DashboardView.HistoryGrouping.allCases.map {
@@ -69,17 +80,23 @@ struct NetWorthCard: View {
                 format: { $0.formatted(.currency(code: code)) }, formatDate: store.formattedDate
             )
             .frame(maxHeight: .infinity)
-
-            SegmentedPicker(
-                "Time range", selection: $timeRange,
-                options: DashboardView.TimeRange.allCases.reversed().map {
-                    PillOption(value: $0, label: $0.shortLabel)
-                }
-            )
-            .help("How far back the chart, the change and the account lines go")
-            .frame(maxWidth: .infinity)
         }
         .surface(fillHeight: true)
+        .task { await countUp() }
+    }
+
+    /// Rolls the figure up from zero, fast then settling, like an odometer.
+    private func countUp() async {
+        guard router.countsUpNetWorth else { return }
+        router.countsUpNetWorth = false
+        guard !reduceMotion else { return }
+        let steps = 28
+        for step in 0..<steps {
+            let progress = Double(step) / Double(steps)
+            countingFigure = store.netWorth * (1 - pow(1 - progress, 3))
+            try? await Task.sleep(for: .milliseconds(32))
+        }
+        countingFigure = nil
     }
 
     private func legendItem(_ series: HistoryChart.Series) -> some View {

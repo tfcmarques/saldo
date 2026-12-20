@@ -90,6 +90,11 @@ struct AppCommands: Commands {
 
 final class SaldoApplicationDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Snapshots run in the background: no Dock icon, and the person's focus stays put.
+        guard !TestDataMode.isSnapshotting else {
+            NSApplication.shared.setActivationPolicy(.accessory)
+            return
+        }
         NSApplication.shared.setActivationPolicy(.regular)
         if Bundle.main.bundleURL.pathExtension != "app", let icon = AppIcon.image {
             NSApplication.shared.applicationIconImage = icon
@@ -136,6 +141,8 @@ struct AppRootView: View {
             if isUnlocked {
                 if let error = store.open(using: appLock.authorization) {
                     appLock.noteLockedOut(error)
+                } else {
+                    router.countsUpNetWorth = true
                 }
             } else if let error = store.close() {
                 store.saveError = error
@@ -144,6 +151,8 @@ struct AppRootView: View {
                 router.sheet = nil
                 // Undo steps hold deleted entries in memory; drop them with the database.
                 undoManager?.removeAllActions()
+                // Test data unlocks without asking, which would hide the lock screen at once.
+                if !TestDataMode.isActive { appLock.authenticateIfFrontmost() }
             }
         }
         .onReceive(
@@ -156,8 +165,8 @@ struct AppRootView: View {
         ) { _ in
             if appLock.isUnlocked {
                 appLock.lockIfIdle()
-            } else if !appLock.pausesAutomaticUnlock {
-                appLock.authenticate()
+            } else {
+                appLock.authenticateIfFrontmost()
             }
         }
         .font(DS.Typeface.body)

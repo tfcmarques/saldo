@@ -11,17 +11,6 @@ struct DashboardView: View {
         case lastDay = "Today"
 
         var id: String { rawValue }
-
-        /// For the segments under the chart, where all five have to fit.
-        var shortLabel: String {
-            switch self {
-            case .all: "All"
-            case .lastYear: "Year"
-            case .last30Days: "30 days"
-            case .last7Days: "7 days"
-            case .lastDay: "Today"
-            }
-        }
     }
 
     enum HistoryGrouping: String, CaseIterable, Identifiable {
@@ -43,7 +32,8 @@ struct DashboardView: View {
     let store: LedgerStore
     @Environment(AppRouter.self) private var router
     @State private var timeRange = Self.storedTimeRange()
-    @State private var historyGrouping = Self.storedGrouping()
+    /// Not saved: the Dashboard always opens on net worth.
+    @State private var historyGrouping = HistoryGrouping.netWorth
     @State private var hiddenSeriesIDs = Self.storedHiddenSeries()
     @State private var contentWidth: CGFloat = 1000
 
@@ -140,9 +130,6 @@ struct DashboardView: View {
         }
         .onChange(of: timeRange) { _, range in
             TestDataMode.defaults.set(range.rawValue, forKey: Self.timeRangeKey)
-        }
-        .onChange(of: historyGrouping) { _, grouping in
-            TestDataMode.defaults.set(grouping.rawValue, forKey: Self.groupingKey)
         }
         .onChange(of: hiddenSeriesIDs) { _, hidden in
             TestDataMode.defaults.set(Array(hidden), forKey: Self.hiddenSeriesKey)
@@ -258,7 +245,8 @@ struct DashboardView: View {
                 due > 0.004
                     ? "After \(due.formatted(.currency(code: code))) of bills still due"
                     : "Every bill is handled")
-            ProgressBar(value: total - due, total: total).padding(.top, DS.Space.xxs)
+            ProgressBar(value: total - due, total: total, tint: DS.Palette.accent)
+                .padding(.top, DS.Space.xxs)
         }
     }
 
@@ -269,10 +257,7 @@ struct DashboardView: View {
                     DashboardAccountCard(
                         account: account,
                         balance: store.balance(for: account),
-                        currencyCode: store.currencyCode(for: account),
-                        history: store.balanceHistory(of: account, since: rangeStart).map {
-                            CGPoint(x: $0.date.timeIntervalSince1970, y: $0.balance)
-                        }
+                        currencyCode: store.currencyCode(for: account)
                     )
                 }
             }
@@ -322,7 +307,6 @@ struct DashboardView: View {
 
     private static let hiddenSeriesKey = "dashboard.hiddenHistorySeries"
     private static let timeRangeKey = "dashboard.historyTimeRange"
-    private static let groupingKey = "dashboard.historyGrouping"
 
     private static func storedHiddenSeries() -> Set<String> {
         Set(TestDataMode.defaults.stringArray(forKey: hiddenSeriesKey) ?? [])
@@ -343,18 +327,12 @@ struct DashboardView: View {
         else { return }
         if days < 365 { timeRange = days < 7 ? .last7Days : days < 30 ? .last30Days : .all }
     }
-
-    private static func storedGrouping() -> HistoryGrouping {
-        HistoryGrouping(rawValue: TestDataMode.defaults.string(forKey: groupingKey) ?? "")
-            ?? .netWorth
-    }
 }
 
 private struct DashboardAccountCard: View {
     let account: Account
     let balance: Double
     let currencyCode: String
-    let history: [CGPoint]
     @Environment(AppRouter.self) private var router
 
     var body: some View {
@@ -374,11 +352,7 @@ private struct DashboardAccountCard: View {
 
     private var card: some View {
         VStack(alignment: .leading, spacing: DS.Space.xs) {
-            HStack(spacing: DS.Space.m) {
-                IconTile(systemName: account.icon.rawValue, tint: account.color.color, size: 32)
-                Sparkline(points: history, tint: account.color.color)
-                    .frame(height: 24)
-            }
+            IconTile(systemName: account.icon.rawValue, tint: account.color.color, size: 32)
             Spacer(minLength: 0)
             Text(account.name)
                 .font(DS.Typeface.caption)

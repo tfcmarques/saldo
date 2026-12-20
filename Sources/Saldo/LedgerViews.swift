@@ -96,7 +96,6 @@ struct LedgerView: View {
         .map {
             CategoryTotal(
                 name: $0.key,
-                icon: categoryIcon(for: $0.key),
                 color: categoryColor(for: $0.key),
                 amount: $0.value.reduce(0) {
                     $0 + store.toBase($1.countedAmount, accountID: $1.accountID)
@@ -159,12 +158,19 @@ struct LedgerView: View {
                                         ? "Hide the totals per category"
                                         : "Show what these entries add up to per category")
                                 if showsCategoryTotals {
-                                    ForEach(totals) { total in
-                                        CategoryRow(
-                                            total: total,
-                                            maximum: totals.first?.amount ?? total.amount,
-                                            currencyCode: store.settings.currencyCode)
+                                    BreakdownRing(
+                                        parts: totals.map {
+                                            .init(
+                                                title: $0.name, amount: $0.amount,
+                                                color: $0.color.color)
+                                        }, totalTitle: "spent", columnWidth: 220
+                                    ) {
+                                        $0.formatted(.currency(code: store.settings.currencyCode))
+                                    } pick: { part in
+                                        categoryName = part.title
                                     }
+                                    .padding(.vertical, DS.Space.s)
+                                    .listRowSeparator(.hidden)
                                 }
                             }
                         }
@@ -406,29 +412,9 @@ struct LedgerView: View {
 
 private struct CategoryTotal: Identifiable {
     let name: String
-    let icon: CategoryIcon
     let color: CategoryColor
     let amount: Double
     var id: String { name }
-}
-
-private struct CategoryRow: View {
-    let total: CategoryTotal
-    let maximum: Double
-    let currencyCode: String
-
-    var body: some View {
-        HStack(spacing: DS.Space.s) {
-            IconTile(systemName: total.icon.rawValue, tint: total.color.color, size: 28)
-            Text(total.name)
-                .font(DS.Typeface.bodyStrong)
-                .frame(minWidth: 110, alignment: .leading)
-            ProgressBar(value: total.amount, total: maximum, tint: total.color.color)
-            MoneyText(amount: total.amount, currencyCode: currencyCode)
-                .frame(minWidth: 90, alignment: .trailing)
-        }
-        .padding(.vertical, DS.Space.xxs)
-    }
 }
 
 private struct EntryRow: View {
@@ -576,18 +562,17 @@ struct AccountsView: View {
             if !closedAccounts.isEmpty { Text("\(closedAccounts.count) closed") }
         }
         .fixedSize()
-        let line = Sparkline(
-            points: store.balanceHistory(of: store.openAccounts, since: sparklineStart)
-                .map { CGPoint(x: $0.date.timeIntervalSince1970, y: $0.balance) }
-        )
-        .frame(minWidth: 80, idealWidth: 160, maxWidth: .infinity)
-        .frame(height: 72)
-        .help("The last 90 days")
+        let figures = HStack(alignment: .top, spacing: DS.Space.l) {
+            figure
+            Divider()
+            monthChange
+            if let largest { Divider(); largest }
+        }
+        .fixedSize(horizontal: false, vertical: true)
         return ViewThatFits(in: .horizontal) {
             if parts.count > 1 {
                 HStack(spacing: DS.Space.xl) {
-                    figure
-                    line
+                    figures
                     BreakdownRing(parts: parts, totalTitle: "total") {
                         $0.formatted(.currency(code: code).precision(.fractionLength(0)))
                     }
@@ -595,16 +580,45 @@ struct AccountsView: View {
                 }
             }
             // No room for the ring in a narrow window.
-            HStack(spacing: DS.Space.xl) {
-                figure
-                line
-            }
+            figures
         }
         .surface()
     }
 
     private var sparklineStart: Date {
         Calendar.current.date(byAdding: .day, value: -90, to: store.startOfDay(.now)) ?? .now
+    }
+
+    /// How much the open accounts moved in 30 days.
+    private var monthChange: some View {
+        let start = Calendar.current.date(byAdding: .day, value: -30, to: store.startOfDay(.now))
+        let history = store.balanceHistory(of: store.openAccounts, since: start)
+        let change = (history.last?.balance ?? 0) - (history.first?.balance ?? 0)
+        let before = history.first?.balance ?? 0
+        return KeyFigure(
+            "Last 30 days", amount: change, currencyCode: store.settings.currencyCode,
+            signed: true
+        ) {
+            if before > 0 {
+                let share = (change / before).magnitude
+                Text("\(change >= 0 ? "Up" : "Down") \(share.formatted(.percent.precision(.fractionLength(1))))")
+            }
+        }
+    }
+
+    /// The account holding the most, and its share. Nil with one account, where it says nothing.
+    private var largest: KeyFigure<Text>? {
+        let total = store.openAccounts.reduce(0) { $0 + store.baseBalance(for: $1) }
+        guard store.openAccounts.count > 1, total > 0,
+            let account = store.openAccounts.max(by: {
+                store.baseBalance(for: $0) < store.baseBalance(for: $1)
+            })
+        else { return nil }
+        let amount = store.baseBalance(for: account)
+        let share = (amount / total).formatted(.percent.precision(.fractionLength(0)))
+        return KeyFigure("Largest", amount: amount, currencyCode: store.settings.currencyCode) {
+            Text("\(account.name) holds \(share)")
+        }
     }
 
     private var deletionMessage: String {

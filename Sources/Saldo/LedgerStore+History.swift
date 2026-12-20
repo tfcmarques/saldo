@@ -9,11 +9,31 @@ struct BalancePoint {
 // Balances over time, for the charts. Each list has one point per day something changed, oldest
 // first, and always ends today.
 extension LedgerStore {
-    /// `start` is nil for everything there is.
+    /// `start` is nil for everything there is. Never earlier than the account's history: before
+    /// that there is nothing to draw, only the opening balance repeated.
     func balanceHistory(of account: Account, since start: Date?) -> [BalancePoint] {
+        let begin = historyStart(of: account)
+        return balanceHistory(of: account, from: max(start ?? begin, begin))
+    }
+
+    /// The accounts added up, from the first day any of them has history.
+    func balanceHistory(of accounts: [Account], since start: Date?) -> [BalancePoint] {
+        guard let begin = accounts.map(historyStart(of:)).min() else { return [] }
+        let first = max(start ?? begin, begin)
+        return Self.sum(accounts.map { balanceHistory(of: $0, from: first) })
+    }
+
+    /// When the account was added, or its oldest entry if that is earlier.
+    private func historyStart(of account: Account) -> Date {
+        let today = startOfDay(.now)
+        let oldest = entries.filter { $0.accountID == account.id && $0.date <= today }
+            .map(\.date).min()
+        return startOfDay(min(account.createdAt, oldest ?? today))
+    }
+
+    private func balanceHistory(of account: Account, from first: Date) -> [BalancePoint] {
         let today = startOfDay(.now)
         let past = entries.filter { $0.accountID == account.id && $0.date <= today }
-        let first = start ?? min(account.createdAt, past.map(\.date).min() ?? today)
         let rate = rate(for: currencyCode(for: account))
         var balance = balance(for: account, before: first)
         // Keyed by day, so several entries on one day leave only the balance they end on.
@@ -25,11 +45,6 @@ extension LedgerStore {
         // Today also counts what is scheduled, like every other current balance.
         byDay[today] = baseBalance(for: account)
         return byDay.sorted { $0.key < $1.key }.map { BalancePoint(date: $0.key, balance: $0.value) }
-    }
-
-    /// The accounts added up.
-    func balanceHistory(of accounts: [Account], since start: Date?) -> [BalancePoint] {
-        Self.sum(accounts.map { balanceHistory(of: $0, since: start) })
     }
 
     /// What `netWorth` was on each day: the accounts that count, debts, and money others still

@@ -53,25 +53,32 @@ public struct AmountField: View {
         if isProminent {
             VStack(spacing: DS.Space.xxs) {
                 Text(title).formHint().accessibilityHidden(true)
-                TextField(title, text: $text)
-                    .textFieldStyle(.plain)
-                    .labelsHidden()
-                    .font(DS.Typeface.display.monospacedDigit())
-                    .multilineTextAlignment(.center)
-                    .focused($isFocused)
-                    // A form row can measure the field before its font applies and clip it.
-                    .frame(height: DS.Typeface.size(60))
-                    .overlay {
-                        // The system's prompt ignores its colour and sits under the caret.
-                        if text.isEmpty {
-                            Text("0")
-                                .font(DS.Typeface.display)
-                                .foregroundStyle(DS.Palette.textPrimary.opacity(0.2))
-                                .offset(x: isFocused ? DS.Typeface.size(18) : 0)
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
+                // The currency, then the amount with the caret after it. Until something is typed
+                // the amount is a faint 0, which the first digit replaces.
+                HStack(alignment: .firstTextBaseline, spacing: DS.Space.xxs) {
+                    Text(currencySymbol)
+                        .foregroundStyle(DS.Palette.textSecondary)
+                        .accessibilityHidden(true)
+                    // Sizes the field to what it holds, so the row stays centred.
+                    Text(text.isEmpty ? "0" : text)
+                        .foregroundStyle(
+                            text.isEmpty ? DS.Palette.textPrimary.opacity(0.2) : .clear)
+                        .padding(.trailing, 3)
+                        .accessibilityHidden(true)
+                        .overlay(alignment: .trailing) {
+                            TextField(title, text: $text)
+                                .textFieldStyle(.plain)
+                                .labelsHidden()
+                                .multilineTextAlignment(.trailing)
+                                .focused($isFocused)
+                                // Wider than the text, so a new digit never scrolls it.
+                                .frame(width: 400)
                         }
-                    }
+                }
+                .font(DS.Typeface.display.monospacedDigit())
+                .lineLimit(1)
+                // A form row can measure the field before its font applies and clip it.
+                .frame(height: DS.Typeface.size(60))
                 // Always takes its line, so the sheet does not jump when a result appears.
                 ZStack {
                     Text(" ").accessibilityHidden(true)
@@ -155,6 +162,13 @@ public struct AmountField: View {
     private func display(_ value: Double) -> String {
         guard value != 0 else { return "" }
         return AmountExpression.formattedNumber(value, fractionDigits: fractionDigits)
+    }
+
+    private var currencySymbol: String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        formatter.currencyCode = currencyCode
+        return formatter.currencySymbol
     }
 
     private func formattedAmount(_ raw: Double) -> String {

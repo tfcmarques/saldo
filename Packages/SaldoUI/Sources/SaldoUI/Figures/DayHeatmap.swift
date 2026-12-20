@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A day per cell and a week per column, stronger where more happened. It shows as many weeks as
-/// fit, ending today.
+/// A day per cell and a week per column, in the accent, stronger where more happened. It shows as
+/// many weeks as fit, ending today. Pointing at a day reads it in a tooltip.
 public struct DayHeatmap: View {
     let values: [Date: Double]
     let format: (Double) -> String
@@ -57,11 +57,17 @@ public struct DayHeatmap: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(
-                pointed.map { "\(dayTitle($0)), \(format(values[$0] ?? 0))" }
-                    ?? "Point at a day to read it"
-            )
-            .formHint()
+            .overlayPreferenceValue(PointedSquare.self) { anchor in
+                GeometryReader { geometry in
+                    if let anchor, let pointed {
+                        let square = geometry[anchor]
+                        ChartTooltip(title: dayTitle(pointed), value: format(values[pointed] ?? 0))
+                            .position(
+                                x: min(max(square.midX, 72), max(72, geometry.size.width - 72)),
+                                y: square.minY - 30)
+                    }
+                }
+            }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
@@ -81,12 +87,16 @@ public struct DayHeatmap: View {
         let shade = value <= 0 ? 0 : 1 + steps.filter { value > $0 }.count
         let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
         return shape
-            .fill(DS.Palette.textPrimary.opacity([0.06, 0.25, 0.45, 0.7, 1][shade]))
+            .fill(
+                shade == 0
+                    ? DS.Palette.textPrimary.opacity(0.06)
+                    : DS.Palette.accent.opacity([0.3, 0.5, 0.75, 1][shade - 1]))
             .overlay {
                 if day == pointed || calendar.isDateInToday(day) {
-                    shape.strokeBorder(DS.Palette.accent, lineWidth: 1.5)
+                    shape.strokeBorder(DS.Palette.textPrimary, lineWidth: 1.5)
                 }
             }
+            .anchorPreference(key: PointedSquare.self, value: .bounds) { day == pointed ? $0 : nil }
             .frame(width: cell, height: cell)
             .opacity(day > .now ? 0 : 1)
             .contentShape(Rectangle())
@@ -99,5 +109,12 @@ public struct DayHeatmap: View {
             .accessibilityAddTraits(pick == nil ? [] : .isButton)
             .accessibilityAction { pick?(day) }
             .accessibilityHidden(value <= 0)
+    }
+}
+
+private struct PointedSquare: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
     }
 }

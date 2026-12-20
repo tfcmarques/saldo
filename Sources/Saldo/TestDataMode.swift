@@ -245,10 +245,13 @@ extension LedgerStore {
             else { return }
             let folder = URL(fileURLWithPath: path, isDirectory: true)
             hasStarted = true
+            // Drawn but see-through, so nothing appears over the person's work.
+            for window in NSApp.windows { window.alphaValue = 0; window.ignoresMouseEvents = true }
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(3))
                 guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain })
                 else { return }
+                window.alphaValue = 0
                 // The first drawn image comes back blank; draw once and throw it away.
                 save(window, to: folder.appendingPathComponent(".warmup.png"))
                 for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
@@ -260,8 +263,7 @@ extension LedgerStore {
                         try? await Task.sleep(for: .seconds(1))
                         for section in AppSection.allCases {
                             router.selection = section
-                            // A hidden window skips drawing scroll content; keep it in front.
-                            NSApp.activate(ignoringOtherApps: true)
+                            // A window that is not ordered in skips drawing scroll content.
                             window.orderFrontRegardless()
                             try? await Task.sleep(for: .seconds(1))
                             save(
@@ -320,7 +322,8 @@ extension LedgerStore {
                     lock.contentView = NSHostingView(
                         rootView: LockScreen(store: store, appLock: AppLock())
                             .font(DS.Typeface.body))
-                    lock.orderFront(nil)
+                    lock.alphaValue = 0
+                    lock.orderFrontRegardless()
                     try? await Task.sleep(for: .seconds(1))
                     save(lock, to: folder.appendingPathComponent("Lock-\(suffix).png"))
                     lock.close()

@@ -15,12 +15,14 @@ bumps the last one.
 - Point at a slice or a row in Spending by category to see its share.
 - Deleting an entry shows Undo for a few seconds. ⌘Z still works.
 - Ledger search marks where each result matched.
-- Account cards on the Dashboard show how the balance moved.
-- Spending by day on the Dashboard, with the daily average and the biggest day.
+- Spending by day on the Dashboard, with the daily average and the biggest day. Point at a day
+  to read it.
+- Net worth counts up when you unlock Saldo.
 - Click a category, a day, a month in Cash flow or an account to open the entries behind it.
-- The Ledger shows money in and money out, and Clear removes every filter.
-- Accounts shows the total with its last 90 days, the split by type, and each account's and
-  debt's progress.
+- The Ledger shows money in and money out, and Clear removes every filter. Its spending by
+  category is a ring, and clicking a category lists only its entries.
+- Accounts shows the total, how it moved in the last 30 days, the largest account and the
+  split by type, and each account's and debt's progress.
 - Bills: type "Internet 35" in the last row to add a bill.
 - New entry: your four usual categories are one click away, and a split can be shared between
   any number of people.
@@ -38,7 +40,10 @@ bumps the last one.
 - New segments for the time range, entry type, debt direction, theme and text size, and new
   switches and checks.
 - New entry, transfers, debt payments, bills and Update value show the amount as one large
-  figure.
+  figure, with its currency and a faint 0 until you type.
+- The Dashboard always opens on net worth, with the time range in a menu beside it. The line
+  has a soft fill under it.
+- Spending by day and the bar under Left this month use the accent colour.
 - The Dashboard starts with net worth and its history in one card. Account types moved to
   Accounts.
 - The Ledger's Income and Expense filters leave out value updates and transfers between your
@@ -60,6 +65,9 @@ bumps the last one.
 
 ### Fixed
 
+- Touch ID was not asked for on its own when Saldo locked while it was in front, or when you
+  came back to your Mac. Now it is, and the button is only needed to try again.
+- The Year and All time charts drew a flat line back to before your first entry.
 - The net worth chart left out debts and money owed back, so it ended on a different number
   than the net worth figure.
 - Pointing at a bar in Cash flow could name the wrong bar.

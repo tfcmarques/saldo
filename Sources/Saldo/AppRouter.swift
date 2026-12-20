@@ -70,6 +70,8 @@ enum AppSheet: Identifiable {
 final class AppRouter {
     var selection: AppSection = .dashboard
     var sheet: AppSheet?
+    /// Set on unlocking. The net worth figure counts up from zero once, then clears it.
+    var countsUpNetWorth = false
     /// Bumped by ⌘F; the ledger focuses its search field when it changes.
     var searchRequest = 0
     /// What the Ledger should show when it opens next. It takes this and clears it.

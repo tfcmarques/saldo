@@ -6,7 +6,6 @@ struct DataDemos: View {
         let wave = abs(sin(Double(day) * 0.5)) * 60
         return 40 + wave + Double(day % 7) * 4
     }
-    private let balance = [2100, 2180, 2160, 2400, 2350, 2320, 2890, 2810, 3120.44]
     private let spending: [Date: Double] = {
         let today = Calendar.current.startOfDay(for: .now)
         var days: [Date: Double] = [:]
@@ -31,11 +30,7 @@ struct DataDemos: View {
             )
             .frame(height: 190)
         }
-        Demo("StatTile") { StatTile(title: "Everyday", values: balance, currencyCode: "EUR") }
         Demo("DayHeatmap") { DayHeatmap(values: spending, format: euros) }
-        Demo("WindowedBars") {
-            WindowedBars(values: series, format: euros)
-        }
         Demo("BreakdownRing") {
             BreakdownRing(
                 parts: [

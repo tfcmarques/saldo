@@ -15,13 +15,6 @@ struct GalleryPage: View {
             case .dates: DateDemos()
             case .data: DataDemos()
             case .status: StatusDemos()
-            case .lists: ListDemos()
-            case .cards: CardDemos()
-            case .navigation: NavigationDemos()
-            case .panels: PanelDemos()
-            case .text: TextDemos()
-            case .assistant: AssistantDemos()
-            case .media: MediaDemos()
             case .backgrounds: BackgroundDemos()
             }
         }

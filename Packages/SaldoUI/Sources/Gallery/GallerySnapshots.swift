@@ -29,7 +29,9 @@ enum GallerySnapshots {
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: appearance)
         window.contentView = host
-        window.makeKeyAndOrderFront(nil)
+        // Drawn but see-through, so nothing appears over the person's work.
+        window.alphaValue = 0
+        window.orderFrontRegardless()
         return window
     }
 

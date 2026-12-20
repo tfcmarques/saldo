@@ -39,6 +39,13 @@ final class AppLock {
         }
     }
 
+    /// Asks for Touch ID straight away while Saldo is in front and locked, so nobody has to press
+    /// a button. Not after a failed open, which would only fail again.
+    func authenticateIfFrontmost() {
+        guard !isUnlocked, NSApp.isActive, !pausesAutomaticUnlock else { return }
+        authenticate()
+    }
+
     /// First launch: the current Mac user proves who they are, then becomes the owner.
     /// `onSuccess` returns false when the database could not be opened; the app stays locked.
     func register(usingFingerprint: Bool = true, onSuccess: @escaping @MainActor () -> Bool) {
@@ -142,6 +149,17 @@ final class AppLock {
             forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.lock() }
+        }
+        // Coming back to the Mac with Saldo still in front does not make it active again, so
+        // ask here. A check started while the screen was locked has been cancelled by then.
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.isUnlocked, NSApp.isActive else { return }
+                self.cancelFingerprint()
+                self.authenticateIfFrontmost()
+            }
         }
     }
 

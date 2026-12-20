@@ -21,6 +21,7 @@ public struct BreakdownRing: View {
     let parts: [Part]
     let totalTitle: String
     let axis: Axis
+    let columnWidth: CGFloat?
     let format: (Double) -> String
     let pick: ((Part) -> Void)?
     /// The part under the pointer, on the ring or in the list.
@@ -28,14 +29,18 @@ public struct BreakdownRing: View {
 
     /// - Parameters:
     ///   - axis: Where the list goes: beside the ring, or under it.
+    ///   - columnWidth: Lays the list out in as many columns of at least this width as fit,
+    ///     for a long list. Nil for one column.
     ///   - pick: Called with the part whose slice or row is clicked.
     public init(
         parts: [Part], totalTitle: String = "total", axis: Axis = .horizontal,
+        columnWidth: CGFloat? = nil,
         format: @escaping (Double) -> String, pick: ((Part) -> Void)? = nil
     ) {
         self.parts = parts
         self.totalTitle = totalTitle
         self.axis = axis
+        self.columnWidth = columnWidth
         self.format = format
         self.pick = pick
     }
@@ -49,7 +54,16 @@ public struct BreakdownRing: View {
             : AnyLayout(VStackLayout(spacing: DS.Space.m))
         layout {
             ring.frame(width: 132, height: 132)
-            VStack(spacing: 2) { ForEach(parts) { row($0) } }
+            Group {
+                if let columnWidth {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: columnWidth), spacing: DS.Space.l)],
+                        spacing: 2
+                    ) { ForEach(parts) { row($0) } }
+                } else {
+                    VStack(spacing: 2) { ForEach(parts) { row($0) } }
+                }
+            }
                 // The fill reaches past the text, so the text stays on the container's edge.
                 .padding(.horizontal, axis == .vertical ? -DS.Space.xs : 0)
         }
