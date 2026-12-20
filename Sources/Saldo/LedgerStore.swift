@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import LocalAuthentication
 import Observation
+import SaldoUI
 import SQLite3
 
 @Observable
@@ -16,6 +17,8 @@ final class LedgerStore {
     var exchangeRates: [String: Double] = [:]
     private(set) var settings: AppSettings = .default
     var saveError: String?
+    /// The last deletion, while `UndoToast` offers to bring it back.
+    var lastDeletion: Deletion?
     let sealedURL: URL
     let plaintextURL: URL
     var databaseKey: SymmetricKey?
@@ -314,10 +317,18 @@ final class LedgerStore {
         }
         execute("COMMIT")
         reload()
+        lastDeletion = Deletion(rows: rows)
         undoManager?.registerUndo(withTarget: self) { [weak undoManager] store in
             store.insertRows(rows, undoManager: undoManager)
         }
         undoManager?.setActionName(rows.count == 1 ? "Delete Entry" : "Delete Entries")
+    }
+
+    /// Puts the last deletion back as a new step, so ⌘Z afterwards removes it again. Calling
+    /// `undo()` instead could undo something newer, like typing in the search field.
+    @MainActor func restoreLastDeletion(undoManager: UndoManager?) {
+        guard let rows = lastDeletion?.rows else { return }
+        insertRows(rows, undoManager: undoManager)
     }
 
     @MainActor private func insertRows(_ rows: [LedgerEntry], undoManager: UndoManager?) {
@@ -635,6 +646,7 @@ final class LedgerStore {
     }
 
     private func tearDownMemory() {
+        lastDeletion = nil
         sqlite3_close(database)
         database = nil
         databaseKey = nil
@@ -707,6 +719,8 @@ final class LedgerStore {
     }
 
     func reload() {
+        // Any later change could make bringing the entries back wrong, like deleting their account.
+        lastDeletion = nil
         accounts = loadAccounts()
         debts = loadDebts()
         bills = loadBills()
@@ -1083,7 +1097,10 @@ final class LedgerStore {
             currencyCode: values["currencyCode"] ?? AppSettings.default.currencyCode,
             dateFormat: LedgerDateFormat(rawValue: values["dateFormat"] ?? "")
                 ?? AppSettings.default.dateFormat,
-            theme: AppTheme(rawValue: values["theme"] ?? "") ?? AppSettings.default.theme,
+            // Databases and backups from 1.x can hold two retired themes: Glass, which was always
+            // dark, and Ambient, which followed the system like the default does.
+            theme: values["theme"] == "Glass"
+                ? .dark : AppTheme(rawValue: values["theme"] ?? "") ?? AppSettings.default.theme,
             fontSize: AppFontSize(rawValue: values["fontSize"] ?? "")
                 ?? AppSettings.default.fontSize,
             defaultImportedCategoryIcon: CategoryIcon(

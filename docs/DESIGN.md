@@ -1,25 +1,53 @@
 # Saldo design system
 
-Saldo should feel like a premium banking product: calm, precise and trustworthy.
-Complex money information should be effortless to read and act on.
+Saldo should feel like a precise instrument: calm, quick and trustworthy. Complex money
+information should be effortless to read and act on.
 
-**Less decoration, more clarity.** Every element earns its place by helping someone
-understand or move their money.
+**Ink, glass and one red.** The interface is black, white and grey. Controls are glass.
+One red marks what is live. Any other colour means something: green is money in, and
+account and category colours are the ones the person chose.
 
-All tokens and shared components live in
-[`Sources/Saldo/DesignSystem.swift`](../Sources/Saldo/DesignSystem.swift). Views use
-`DS.*` and the components below. They never hard-code colours, sizes or radii.
+The components live in their own package, [`Packages/SaldoUI`](../Packages/SaldoUI), one file
+each. It knows nothing about ledgers or accounts. **[COMPONENTS.md](COMPONENTS.md) lists and
+shows all of them**; this document is about how to use them. Views use `DS.*` and the
+components, and never hard-code colours, sizes or radii.
+
+| Where | Holds |
+|---|---|
+| [`Tokens/DS.swift`](../Packages/SaldoUI/Sources/SaldoUI/Tokens/DS.swift) | Colour, type, spacing, radius and motion |
+| `Materials/` | Page, surface and glass |
+| The other folders | Components by purpose: `Buttons`, `Choices`, `Fields`, `Lists`, ... |
+| `Sources/Saldo` | Screens, and what ties a component to the ledger |
+
+## Contents
+
+- [Principles](#principles)
+- [Colour](#colour-dspalette)
+- [Materials](#materials)
+- [Typography](#typography-dstypeface)
+- [Spacing and radius](#spacing-dsspace)
+- [Motion](#motion-dsmotion)
+- [Components](#components)
+- [Layout](#layout)
+- [Sheets](#sheets), [Tooltips](#tooltips), [Menus](#menus), [System surfaces](#system-surfaces)
+- [Charts](#charts)
+- [Accessibility](#accessibility)
+- [Adding UI](#adding-ui) and [checking it](#checking-a-change)
 
 ## Principles
 
-- Neutral first. Most of the interface is black, white and greys. Colour carries meaning.
-- Figures lead. Balances and totals are the largest, clearest thing on a screen.
-- Group, don't box. Put related content on one grouped surface instead of a card per item.
-- One way to do each thing. The same action looks the same on every screen.
-- Light and dark are both first-class. Dark mode is designed, not inverted.
+- **Figures lead.** Balances and totals are the largest thing on a screen. Size carries
+  them, not weight, and their decimals step back.
+- **Solid ink means chosen.** The selected segment, an active filter, a ticked bill, a
+  switch that is on and the main action are all filled with ink.
+- **Red means live.** The page you are on, the point you are reading, the caret, the icon
+  of the main action. It is a small mark, never a fill or a paragraph.
+- **Group, don't box.** Put related content on one surface instead of a card per item.
+- **One way to do each thing.** The same action looks the same on every screen.
+- **Light and dark are both first-class.** Dark mode is designed, not inverted.
 
-Avoid gradients (one exception, below), heavy shadows, decorative illustrations, extra
-accent colours, mixed corner radii and oversized type.
+Avoid gradients, decorative illustration, coloured glows, extra accent colours, uppercase
+labels and bold figures.
 
 **No separator glyphs.** Never join text with a middle dot (·), a vertical bar (|), or an
 en or em dash (– —). Put related facts side by side with `DetailLine`, which separates
@@ -30,78 +58,73 @@ them with space and tone. Use words ("Net across 24 entries", "Since 3 May"), pa
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `background` | `#FFFFFF` | `#000000` | Page background |
-| `surface` | `#F4F4F4` | `#16181A` | Grouped areas, cards |
-| `surfaceSubtle` | `#F7F7F7` | `#1C1E21` | Sidebar |
-| `surfaceRaised` | `#FFFFFF` | `#242629` | Selected sidebar row, tooltips |
-| `border` | `#E2E2E7` | `#2A2D31` | Dividers, chart gridlines |
-| `textPrimary` | `#191C1F` | `#FFFFFF` | Main content, figures |
-| `textSecondary` | `#505A63` | `#A0A4AA` | Labels, supporting text |
-| `textMuted` | `#8D969E` | `#70767D` | Metadata, axis labels |
-| `accent` | `#494FDF` | `#6E73F2` | Focus, selection, the net worth chart |
-| `accentHover` | `#4F55F1` | `#8287F5` | Hover on accent controls |
-| `success` | `#00A87E` | `#1FC497` | Money in, growth |
-| `warning` | `#EC7E00` | `#FF9A2E` | Scheduled items, missing data |
-| `danger` | `#E23B4A` | `#FF5C69` | Negative balances, errors, deletion |
-| `inverse` / `onInverse` | `#191C1F` / white | white / `#191C1F` | Primary buttons, initials avatar |
+| `background` | `#FFFFFF` | `#111111` | Pages and sheets |
+| `surface` | `#F5F5F5` | `#1C1C1C` | Cards and grouped areas |
+| `surfaceSubtle` | `#F7F7F7` | `#191919` | Sidebar panel, where there is no Liquid Glass |
+| `surfaceRaised` | `#FFFFFF` | `#333335` | Chart tooltips, where there is no Liquid Glass |
+| `border` | `#E4E4E4` | `#2E2E2E` | Dividers, chart gridlines |
+| `textPrimary` | `#141414` | `#FAFAFA` | Ink: main content, figures, native control tint |
+| `textSecondary` | `#5A5A5A` | `#A8A8A8` | Labels, supporting text |
+| `textMuted` | `#6E6E6E` | `#8A8A8A` | Metadata, axis labels |
+| `accent` | `#DB2E1C` | `#FF4B36` | The live mark |
+| `success` | `#1B7F46` | `#5FD07A` | Money in, growth |
+| `warning` | `#A85B00` | `#FFA63D` | Scheduled items, missing data |
+| `danger` | `#B9151B` | `#FF7A6E` | Negative balances, errors, deletion |
+| `inverse` / `onInverse` | `#141414` / white | `#FAFAFA` / `#141414` | Solid ink fills and what sits on them |
 
 Rules:
 - Incoming money is `success` with a `+` sign. Outgoing money stays `textPrimary` with a `−`.
-- A negative balance is `danger`. Nothing else turns red.
-- `accent` is for interaction and emphasis, never decoration.
-- Settings, Accent replaces every theme's accent with one of the `PaletteColor` presets
-  (`DS.customAccent`); "Theme default" keeps each theme's own. `accent` and `accentHover`
-  are single dynamic colours that read it at draw time, so native controls tinted with
-  `.tint(DS.Palette.accent)` follow it. Never turn them into computed properties: the
-  native pickers then lose their tint.
+- `accent` and `danger` are both red, so context keeps them apart. `accent` is only a mark:
+  an icon, a dot, a caret. `danger` is only words and figures, and always comes with a minus
+  sign, a message or a "Delete" label. Never use `accent` for a figure or a message.
+- Never put `accent` on 12 pt text over glass; it does not have the contrast. Use solid ink.
+- Settings, Accent replaces Saldo's red with one of the `PaletteColor` presets
+  (`DS.customAccent`). `accent` is a single dynamic colour that reads it at draw time.
+  Never turn it into a computed property.
+- Native controls are tinted with ink (`.tint` in `AppRootView`), so a form is not a column
+  of red. Give a field the accent caret by hand when it is the point of the screen.
 - Account and category colours come from the user's choice (`PaletteColor`). Show them only
-  inside an `IconBubble` or a chart series.
+  on the glyph of an `IconTile`, in a progress bar or as a chart series.
 - New accounts and categories never start identical: an account takes its type's icon
   (`AccountType.defaultIcon`), a category takes an icon guessed from its name
   (`CategoryIcon.suggested(for:)`) and the next unused colour. The user can change both.
 
-## Ambient theme
+## Materials
 
-Settings, Theme, Ambient swaps the tokens while `DS.isAmbient` is on; views do not change.
-It follows the system's light or dark appearance.
+Three levels. Do not stack glass on glass.
 
-- Palette: near-black `#080910` or off-white `#F1F2F3` pages, blue accent, emerald
-  `success`, orange `danger`. Each `DS.Palette` token carries its Ambient pair.
-- Cards (`CardBackground`, used by `.surface()`): radius 28, a hairline edge, a soft shadow
-  and a light tinted by `glow:`. Pass the main colour of what the card shows (an
-  account's own colour, a chart's series colour); leave it out for a faint silver light.
-  Never give a card a glow colour that is not already in its content.
-- Type: `display` is 52 regular, `figure` 30 regular, headings medium.
+| Level | How | Use |
+|---|---|---|
+| Page | `.pageBackground()`, `.pageList()` | Section roots, pinned headers, sheets |
+| Surface | `.surface()` (`CardBackground`) | Cards. Flat `surface` with a hairline that is brightest along the top. No shadow |
+| Glass | `.glassFill(_:radius:interactive:)` | Controls and floating panels: secondary buttons, segments, search, the sidebar, chart tooltips |
 
-## Glass theme
+`glassFill` is Liquid Glass on macOS 26 and a flat fill with a hairline on macOS 14 and 15
+(`DS.usesLiquidGlass`). Both have to look right. The system handles Reduce Transparency.
 
-Settings, Theme, Glass (macOS 26 only) is glassmorphism in green and black. It is always
-dark and has its own value for every `DS.Palette` token while `DS.isGlass` is on.
-
-- Backdrop: `PageBackdrop`, drawn once behind the window, is near-black with soft green
-  light. Pinned page headers repeat it (`.pageHeaderBackground()`).
-- Cards (`CardBackground`): frosted panels at radius 24, a faint white fill with a lit top
-  edge and a soft shadow. No coloured glow.
-- Liquid Glass: the sidebar (a floating rounded panel), pill buttons, `PillPicker` and
-  `SearchField`, through `.capsuleFill()`. Primary buttons are green-tinted glass.
+- The colour you pass is the flat fill. On glass it only tints `interactive` controls, which
+  is how hover shows, so keep it translucent there. An opaque tint turns glass into a slab.
+- Panels (`interactive: false`) are untinted glass.
 
 ## Typography (`DS.Typeface`)
 
-San Francisco, the system font. All money uses tabular figures (`.monospacedDigit()`;
-`MoneyText` does this for you).
+San Francisco, the system font. All money uses tabular figures; `FigureText` and `MoneyText`
+do this for you.
 
 | Token | Size / weight | Use |
 |---|---|---|
-| `display` | 40 semibold, tracking −0.5 | The one hero figure per screen (net worth) |
-| `pageTitle` | 26 semibold | `PageHeader` title |
-| `figure` | 26 semibold | Key figures in a stats strip, ledger net |
-| `title1` | Title semibold | Detail headings (a debt's name) |
-| `title2` | Title 2 semibold | Rarely; prefer `title3` |
-| `title3` | Title 3 semibold | Card titles, account balances |
-| `body` / `bodyStrong` | Body / medium | Rows, buttons |
-| `small` | Callout | Secondary lines, search |
-| `caption` | Caption | Metadata, captions, badges |
-| `micro` | Caption 2 | The smallest labels |
+| `display` | 48 regular | The one hero figure per screen or sheet |
+| `pageTitle` | 28 regular, tracking −0.5 | `PageHeader` title |
+| `figure` | 28 regular, tracking −0.5 | Key figures in a stats strip, ledger net |
+| `title1` | 22 regular | Detail headings (a debt's name) |
+| `title2` | 17 medium | Rarely; prefer `title3` |
+| `title3` | 15 medium | Card titles, account balances |
+| `body` / `bodyStrong` | 13 regular / medium | Rows, buttons |
+| `small` | 12 regular | Secondary lines, search, segments |
+| `caption` / `micro` | 10 regular | Metadata, captions, badges, axis details |
+
+Sizes are macOS points at the Standard text size. Settings, Text size multiplies all of
+them (`Typeface.scale`), so size anything that must fit text with `Typeface.size(_:)`.
 
 ## Spacing (`DS.Space`)
 
@@ -110,67 +133,98 @@ Page content uses `xl` side margins. Sections are `l` to `xl` apart.
 
 ## Radius (`DS.Radius`)
 
-`small` 8 (tooltips), `control` 12 (sidebar rows, inputs), `card` 16 (surfaces, account
-cards), `large` 20.
-Buttons, badges and search are capsules. Always use `.continuous` corners.
+| Token | Size | Use |
+|---|---|---|
+| `small` | 10 | Compact buttons, segments, icon buttons, tooltips, row hover |
+| `control` | 13 | Buttons, search, sidebar rows |
+| `card` | 24 | Surfaces, account cards, the sidebar panel |
+
+Corners are always `.continuous`. Controls are rounded rectangles, not capsules; only
+switches, checks, progress bars and avatars are fully round.
 
 ## Motion (`DS.Motion`)
 
-`quick` is a 180 ms ease-out, for hover, press and focus. Nothing else animates by default.
+| Token | Curve | Use |
+|---|---|---|
+| `quick` | 180 ms ease-out | Hover and focus |
+| `flow` | Spring, 0.38 s, damping 0.82 | Things that travel: rolling figures, checks, the sidebar highlight, a bill changing group |
+| `leadingEdge` | Spring, 0.26 s, damping 0.86 | The front edge of a thumb, button press |
+| `trailingEdge` | Spring, 0.46 s, damping 0.8 | The back edge of a thumb |
+
+A thumb (segments, the switch) moves its two edges separately, so it stretches towards the
+new choice and gathers in. Motion explains a change; nothing loops or plays on its own.
+
+Take every animation from `DS.Motion`. It turns the springs into `quick` when Reduce Motion
+is on, so views never have to check.
 
 ## Components
 
-| Component | What it is | Use it for |
-|---|---|---|
-| `PageHeader` | Large title on the left, pill actions on the right, centred on the title line so they sit at the same height with or without a subtitle | The top of every section, attached with `.safeAreaInset(edge: .top)` |
-| `.surface()` | Padded `surface` fill, `card` radius, no border or shadow | Any grouped area. `dashboardCard()` is an alias |
-| `.pageBackground()` / `.pageList()` | Page background for plain views and for lists | Every section root |
-| `PillButtonStyle` (`.pill(...)`) | Capsule button: `.primary` (dark), `.secondary` (grey), `.tertiary` (clear), `.accent`, `.destructive` (red tint) | Every text button, including sheet Cancel (secondary) and confirm (primary) |
-| `IconButtonStyle` (`.icon`) | 28 pt round icon-only button with hover fill | Row actions: edit, delete, mark as paid |
-| `PillPicker` | A secondary pill that opens a native menu: header, checkmark, icons, an "All" option above a divider | Filters, time ranges, chart grouping. Never the system pop-up button |
-| `SearchField` | Capsule text field with accent focus ring | Ledger search (⌘F focuses it) |
-| `StatusBadge` | Small tinted capsule with optional icon | "Scheduled", change in net worth |
-| `IconBubble` | Outline symbol on a 14 % tint circle | Accounts, categories, debts, transfers |
-| `MoneyText` | Currency in tabular figures, optional sign and colour | Every amount in a row |
-| `TransactionRow` | `IconBubble`, title over a `DetailLine`, `MoneyText` on the right | Ledger, recent activity |
-| `SectionLabel` | Semibold secondary label | Day headers, small section titles |
-| `DetailLine` | Secondary facts side by side; the first in `textSecondary`, the rest in `textMuted` | Any subtitle with more than one fact, instead of separator glyphs |
-| `ProgressBar` | Thin capsule track that draws nothing at zero | Bills handled, a debt paid down, category totals. Never the system progress bar |
-| `UserAvatar` | The Mac account picture, or initials on `inverse` | Sidebar, anywhere the owner appears |
-| `.formHint()` | Caption in `textSecondary` | The explanation under a form field |
-| `quietYAxis()` | Dashed `border` gridlines, `textMuted` labels | Every chart's y axis |
+All of them are in [COMPONENTS.md](COMPONENTS.md). These are the rules for choosing one.
 
-Icons are SF Symbols in their outline form. `IconBubble` drops a stored `.fill` suffix
+| For | Use | Not |
+|---|---|---|
+| The main action | One `.pill(.primary)` per screen or sheet, with an icon | Two primaries side by side |
+| Other actions | `.pill(.secondary)`; `.pill(.tertiary)` when it is optional | A link |
+| Row actions | `.icon` buttons, 28 pt, with a `.help` tooltip | Text buttons in rows |
+| Two to five short options | `SegmentedPicker` | A menu |
+| Filters, long or many options | `PillPicker`. It turns solid ink while it filters | The system pop-up button outside a form |
+| On and off | `.toggleStyle(.ink)`; `.toggleStyle(.check)` inside a row. A `Form` resets the style, so set it on each `Toggle` | The system switch |
+| A control in a form | `FormRow`, when the control is taller than its label | `LabeledContent` |
+| A date | `DayPicker` | The system date field |
+| A colour | `ColorSwatches` | The system colour panel |
+| An amount in `display` or `figure` | `FigureText` | `Text` with a currency format |
+| A figure with its name and meaning | `KeyFigure`, several to a surface | A card per figure |
+| An amount in a row | `MoneyText` | |
+| Amounts over time | `HistoryChart`; `Sparkline` beside a figure | A chart built in the view |
+| Parts of a whole | `BreakdownRing` | Bars of unequal things |
+| Several facts in one line | `DetailLine` | Separator glyphs |
+| A folding section | `FoldHeader` | A chevron of your own |
+| Nothing to show | `EmptyState`, with the action that fixes it | `ContentUnavailableView` |
+| Something that needs attention | `Notice`, which opens where it is fixed | Coloured text |
+| Something just deleted | `UndoToast` | A confirmation, when undo is possible |
+| Something that cannot be undone | A confirmation dialog; `HoldButton` when it destroys everything | A plain click |
+| What a search matched | Set `.environment(\.searchTerm, ...)` around the list; rows mark it themselves | |
+
+Icons are SF Symbols in their outline form. `IconTile` drops a stored `.fill` suffix
 when an outline version exists (`Symbol.outline`).
+
+Most components are not in Saldo yet. Having one is not a reason to use it: add it to a screen
+when it makes something easier to understand or quicker to do.
 
 ## Layout
 
 - **Window.** Opens filling the screen as a normal window (not a full-screen Space), so
-  the close, minimise and zoom buttons stay visible top left. Hidden title bar, flat
-  full-height sidebar (232 pt, `surfaceSubtle`, 1 pt `border` divider), content on
-  `background`. There is no floating sidebar and no window toolbar. Actions live in each
-  page's `PageHeader`.
-- **Top inset.** The sidebar brand and every page title start `DS.Layout.chromeTop` (44 pt)
-  from the top, in a window and in full screen alike, so they line up and clear the window
-  buttons.
+  the close, minimise and zoom buttons stay visible top left. Hidden title bar, the
+  sidebar panel on the left, content on `background`. There is no window toolbar. Actions
+  live in each page's `PageHeader`.
+- **Top inset.** Every page title starts `DS.Layout.chromeTop` (44 pt) from the top, in a
+  window and in full screen alike. The sidebar panel starts 12 pt above that, under the
+  window buttons, which puts its brand on the title's line.
 - **Controls sit next to what they change.** A filter or time range goes beside the chart
-  or list it affects, not in the page header. The dashboard's time range lives in the
-  Balance history card.
-- **Sidebar.** Main sections at the top, then Settings and Lock at the bottom, then the
-  owner's avatar and name. The selected row is `surfaceRaised` with `textPrimary`
-  (in Glass a 12 % `textPrimary` tint, which reads the same on the darker bottom of the
-  panel); others are `textSecondary`.
-- **Dashboard.** Greeting, then net worth in `display` with a change badge, then pill
-  actions, then one stats strip (Available cash, Left this month, debts) split by
-  dividers. Account cards, charts and summaries follow, and stack when the window narrows.
-- **Accounts page.** Open accounts, closed accounts, then debts, in one list. A debt
-  opens its details and payments in a sheet. There is no separate Debts page.
+  or list it affects, not in the page header. The dashboard's time range sits
+  under the chart in the Balance history card.
+- **Sidebar.** A floating glass panel, 224 pt wide and 8 pt from the window's edges. Main
+  sections at the top, then Settings and Lock at the bottom, then the owner's avatar and
+  name. The selected row has a 10 % ink highlight that slides between rows, `textPrimary` text
+  and an `accent` icon; others are `textSecondary`.
+- **What you see leads to its entries.** Clicking a category, a day, a month's bar or an
+  account opens the Ledger on exactly the entries behind it (`router.openLedger(_:)`), and
+  they add up to the figure that was clicked.
+- **Dashboard.** The greeting is the title, with the actions beside it. Net worth comes first,
+  as a figure and its history in one card, with today's key figures in a column at its side.
+  Then the accounts, then two rows of two cards: cash flow and spending by category, spending
+  by day and recent activity. Cards in a row share one height and stack when it gets narrow.
+- **Accounts page.** The total of open accounts with its last 90 days and a ring of account
+  types, then open accounts, debts and closed accounts in one list. Each account shows its
+  last 90 days, each debt how much is paid. Clicking an account opens its entries, clicking a
+  debt opens its details in a sheet. There is no separate Debts page.
 - **Categories.** Managed from the Ledger (More, then Categories), next to the entries
   that use them, in a sheet listing each category with its entry count. Not in Settings.
 - **Bills page.** A monthly checklist, not ledger entries. A summary surface shows
   Available cash, Still to pay and Left this month, with a progress bar of bills handled.
   Bills are split into "Still to pay" and "Paid or skipped this month"; clicking a row
-  ticks it. Ticks clear on the 1st.
+  ticks it and it travels to the other group. Ticks clear on the 1st. The last row adds a bill:
+  "Internet 35" is enough.
 - **Left edge.** Every page's content starts on the page title's left edge, Settings
   included: its grouped form is capped at 720 pt and pinned left, not centred.
 - **First list header.** A `List` draws its first section header's line past the rows on
@@ -179,9 +233,12 @@ when an outline version exists (`Symbol.outline`).
   separators. Rows start on the same left edge as the page title. The ledger groups
   entries by day (`dayTitle`: "Today", "Yesterday", "Friday, 6 November") with the day's
   net on the right when the day has more than one row.
-- **Ledger page.** Top to bottom: the net figure, one row of filters (range, account,
-  activity, category), money waiting to come back and scheduled payments, the category
-  totals toggle, then the days. Everything scrolls together.
+- **Ledger page.** Top to bottom: net, money in and money out for what is listed, one row of
+  filters (range, type, account, category), money waiting to come back and scheduled payments,
+  the category totals toggle, then the days. Everything scrolls together. While a filter or a
+  search is on, the waiting and scheduled card steps aside and Clear appears. The type filter
+  counts income and expenses the way the charts do: no value updates, and no transfers unless
+  one account is in view.
 - **A split expense shows your share.** The full amount is a detail ("Paid €50,00"), and a
   `warning` badge says what is still to come back. The money received is its own row, with no
   sign or colour, because it is not income.
@@ -192,17 +249,24 @@ when an outline version exists (`Symbol.outline`).
   (category, debt or transfer accounts); the description is a detail.
 - **Clicking a row opens it.** Ledger rows, Recent activity rows and debts open on one
   click and show a hover fill. A Dashboard account card opens the Ledger filtered to it.
+- **Lock and welcome.** One card in the middle of a `DotField`. Nowhere else has a backdrop.
 - **Sheets.** See below.
 
 ## Sheets
 
-- Native grouped `Form` on the page background (`.pageList()`), 440 pt wide, tinted with
-  `accent`. Cancel is a secondary pill, the confirm button a primary pill.
+- Native grouped `Form` on the page background (`.pageList()`, which colours the sheet's
+  title and button bars too), 440 pt wide. Cancel is a secondary pill, the confirm button a primary pill.
 - One sheet both adds and edits (`AccountSheet`, `DebtSheet`, `BillSheet`). The title and
   confirm button change ("New account" with Add, "Edit account" with Save).
 - Field order: what it is (name, type, direction), then currency, then the amount, then
   Description, then the date. Appearance (icon, colour) and Options (toggles) go in their
   own sections below.
+- The one amount a sheet is about (a new entry, a transfer, a debt payment, a bill, an
+  account's current value) is a large centred figure: `AmountField(isProminent: true)`. One per sheet. Other amounts are rows.
+- A choice of two or three short options is a `SegmentedPicker` in a `FormRow`; anything
+  longer is a `Picker`. Dates are a `DayPicker` in a `FormRow`.
+- Offer the likely answer in one click: the four usual categories as chips, everything left of
+  a debt, a bill shared evenly between a number of people.
 - The free-text field is always "Description". Amount labels always name the currency:
   "Opening balance (EUR)".
 - Explain a field with `.formHint()` under it. Don't repeat the same text as a tooltip.
@@ -217,7 +281,7 @@ when an outline version exists (`Symbol.outline`).
 
 ## Tooltips
 
-Every action outside a sheet has a `.help` tooltip: pills, icon buttons, menus, pickers
+Every action outside a sheet has a `.help` tooltip: buttons, icon buttons, menus, pickers
 and clickable rows. Say what happens in plain words and add the shortcut when there is
 one: "Record income or an expense (⌘N)". Sheet Cancel and confirm buttons need none.
 
@@ -229,36 +293,78 @@ icons. Put "All …" first, above a divider.
 
 ## System surfaces
 
-Menus, alerts, confirmation dialogs and `.help` tooltips stay native, tinted by `accent`.
-Saldo does not imitate them. Its own floating surfaces (chart tooltips, the colour popover)
-use `surfaceRaised`, a `border` outline and `Radius.small`.
+Menus, alerts, confirmation dialogs and `.help` tooltips stay native, tinted with ink.
+Saldo does not imitate them. Its own chart tooltips are `.glassFill()` at
+`Radius.small`; the colour picker sits in a native popover.
 
 Confirm before anything that cannot be undone (deleting an account, a debt, a bill or a
-category, restoring a backup, deleting all data). Deleting entries needs no confirmation
-because ⌘Z brings them back.
+category, restoring a backup, deleting all data). Deleting entries needs no confirmation:
+`UndoToast` and ⌘Z bring them back.
 
 ## Charts
 
-- Minimal: dashed gridlines on the y axis only, muted labels, no point markers.
-- Balances use step lines (`.stepEnd`), 2 pt with round caps. The y axis does not have
-  to start at zero.
-- The default balance chart is a single net worth line in `accent` over a soft accent
-  fade. This is the only gradient in the app. Account and type breakdowns are optional
-  groupings.
-- Income bars are `success`, expense bars are `danger`, with 3 pt corners.
+- Ink first. The net worth line is `textPrimary`, 2 pt with round caps, with a dotted line
+  where the period started and one `accent` dot: today, or the day under the pointer.
+- Balances use step lines (`.stepEnd`): money holds its value until the next entry.
+- Pointing anywhere over the history reads that day's balance on a rule, with a glass
+  tooltip (`ChartTooltip`). With several lines it reads the nearest one.
+- Keep the pointer's state inside the chart's own view, so a hover never rebuilds the data.
+- Cash flow is `success` for income and ink for expenses, the same as amounts in rows.
+- The spending ring uses the categories' own colours. Pointing at a slice, or at its row,
+  lifts that slice, dims the others and shows its amount and share in the middle.
+- Spending by day is a `DayHeatmap`. Its shades are quarters of the days with spending, so one
+  big day does not wash out the rest.
+- A chart ends on the figure it belongs to. The net worth line counts debts and money owed
+  back, like the figure above it.
+- Account cards carry a `Sparkline` in the account's colour, over the same period as the chart.
+- Account types use `AccountType.chartColor`. Breakdowns are optional groupings.
+- Dashed gridlines on the y axis only (`quietYAxis()`), muted labels, no area fills.
 - Closed accounts never appear on a chart. Their balance still counts in totals.
-- Tooltips are `surfaceRaised` with a `border` outline, no shadow.
 
 ## Accessibility
 
-- Keep body text at `textSecondary` or stronger on `background` and `surface`.
+Contrast against `background` and `surface`:
+
+| Token | Light | Dark |
+|---|---|---|
+| `textPrimary` | 18.4, 16.9 | 18.1, 16.3 |
+| `textSecondary` | 6.9, 6.3 | 7.9, 7.2 |
+| `textMuted` | 5.1, 4.7 | 5.5, 4.9 |
+| `accent` (marks only) | 4.8, 4.4 | 5.7, 5.1 |
+| `success` | 5.0, 4.6 | 9.7, 8.8 |
+| `warning` | 5.0, 4.6 | 9.7, 8.7 |
+| `danger` | 6.6, 6.0 | 7.4, 6.7 |
+
+- Text needs 4.5, marks and large figures 3. Check a new pair before adding it.
 - Icon-only buttons always have a text label (`Button("Edit", systemImage:)` with
   `.icon`) and a `.help` tooltip.
-- Colour is never the only signal: income also gets a `+`, scheduled items get a badge.
+- Custom controls stand in for a native one with `.accessibilityRepresentation`, so
+  VoiceOver announces a picker, a switch or a checkbox.
+- Colour is never the only signal: income also gets a `+`, scheduled items get a badge, a
+  chosen option gets a filled thumb.
 
 ## Adding UI
 
 1. Reach for an existing component first.
 2. If you need a new value, add a token to `DS` instead of a literal in the view.
-3. If a pattern repeats on two screens, make it a component in `DesignSystem.swift` and
-   list it here.
+3. If a pattern repeats on two screens, make it a component in `SaldoUI`. Keep anything about
+   accounts, entries or the store in `Sources/Saldo`. See
+   [Adding a component](COMPONENTS.md#adding-a-component).
+
+## Checking a change
+
+Take snapshots of every page and sheet, light and dark, and compare them with `main`:
+
+```bash
+SALDO_TEST_DATA_DIR=/tmp/saldo-test SALDO_SNAPSHOT_DIR=/tmp/saldo-snapshots .build/debug/Saldo
+```
+
+When a component changes, look at its page in the gallery too
+(`swift run --package-path Packages/SaldoUI Gallery`).
+
+AppKit cannot draw Liquid Glass offscreen, so snapshots show the flat material that macOS 14
+and 15 use. On macOS 26, look at the glass in a real window as well:
+
+```bash
+SALDO_TEST_DATA_DIR=/tmp/saldo-test SALDO_TEST_THEME=Dark .build/debug/Saldo
+```

@@ -1,3 +1,4 @@
+import SaldoUI
 import SwiftUI
 
 /// Monthly bills as a checklist. Ticking a bill only changes this month's estimate:
@@ -6,6 +7,7 @@ struct BillsView: View {
     let store: LedgerStore
     @Environment(AppRouter.self) private var router
     @State private var billPendingDeletion: Bill?
+    @Namespace private var rows
 
     private var stillDue: [Bill] { store.bills.filter { store.isBillStillDue($0) } }
     private var handled: [Bill] { store.bills.filter { !store.isBillStillDue($0) } }
@@ -15,14 +17,12 @@ struct BillsView: View {
     var body: some View {
         Group {
             if store.bills.isEmpty {
-                ContentUnavailableView {
-                    Label("No bills yet", systemImage: "checklist")
-                } description: {
-                    Text(
+                EmptyState(
+                    title: "No bills yet", systemImage: "checklist",
+                    message:
                         "List what you pay every month, like rent or internet, to see how much you have left. Bills never touch your accounts."
-                    )
-                } actions: {
-                    Button("Add bill") { router.sheet = .newBill }
+                ) {
+                    Button("Add bill", systemImage: "plus") { router.sheet = .newBill() }
                         .buttonStyle(.pill(.primary))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -30,11 +30,18 @@ struct BillsView: View {
                 PageScroll {
                     VStack(alignment: .leading, spacing: DS.Space.xl) {
                         summary
-                        if !stillDue.isEmpty {
-                            group("Still to pay", bills: stillDue)
+                        group("Still to pay", bills: stillDue) {
+                            if stillDue.isEmpty {
+                                Text("Everything is paid or skipped")
+                                    .foregroundStyle(DS.Palette.textSecondary)
+                                    .padding(DS.Space.s)
+                            }
+                            InlineAddRow(title: "Add a bill, like Internet 35", add: quickAdd)
+                                .padding(.horizontal, DS.Space.m)
+                                .padding(.vertical, DS.Space.xxs)
                         }
                         if !handled.isEmpty {
-                            group("Paid or skipped this month", bills: handled)
+                            group("Paid or skipped this month", bills: handled) {}
                         }
                         Text(
                             "Ticks clear on the 1st of each month. Bills are estimates for this page only, so your accounts and ledger stay as they are."
@@ -51,11 +58,11 @@ struct BillsView: View {
         .navigationTitle("Bills")
         .safeAreaInset(edge: .top, spacing: 0) {
             PageHeader(title: "Bills", subtitle: "What repeats every month") {
-                Button("Add bill", systemImage: "plus") { router.sheet = .newBill }
+                Button("Add bill", systemImage: "plus") { router.sheet = .newBill() }
                     .buttonStyle(.pill(.primary))
                     .help("Add a monthly bill")
             }
-            .pageHeaderBackground()
+            .pageBackground()
         }
         .confirmationDialog(
             billPendingDeletion.map { "Delete \($0.name)?" } ?? "Delete this bill?",
@@ -82,14 +89,18 @@ struct BillsView: View {
         let paidAmount = handled.reduce(0) { $0 + $1.amount }
         return VStack(alignment: .leading, spacing: DS.Space.l) {
             HStack(alignment: .top, spacing: 0) {
-                figure("Available cash", store.availableCash, caption: "Cash and checking now")
+                KeyFigure("Available cash", amount: store.availableCash, currencyCode: code) {
+                    Text("Cash and checking now")
+                }
                 Divider().padding(.horizontal, DS.Space.m)
-                figure("Still to pay", store.billsStillDueTotal, caption: "Bills not ticked yet")
+                KeyFigure("Still to pay", amount: store.billsStillDueTotal, currencyCode: code) {
+                    Text("Bills not ticked yet")
+                }
                 Divider().padding(.horizontal, DS.Space.m)
-                figure(
-                    "Left this month", store.leftThisMonth,
-                    caption: "Available cash after the bills still to pay",
-                    tint: store.leftThisMonth < 0 ? DS.Palette.danger : DS.Palette.textPrimary)
+                KeyFigure(
+                    "Left this month", amount: store.leftThisMonth, currencyCode: code,
+                    tint: store.leftThisMonth < 0 ? DS.Palette.danger : DS.Palette.textPrimary
+                ) { Text("Available cash after the bills still to pay") }
             }
             .fixedSize(horizontal: false, vertical: true)
 
@@ -112,33 +123,39 @@ struct BillsView: View {
         .surface()
     }
 
-    private func figure(
-        _ title: String, _ amount: Double, caption: String,
-        tint: Color = DS.Palette.textPrimary
-    ) -> some View {
-        VStack(alignment: .leading, spacing: DS.Space.xxs) {
-            Text(title).font(DS.Typeface.caption).foregroundStyle(DS.Palette.textSecondary)
-            Text(amount, format: .currency(code: code))
-                .font(DS.Typeface.figure)
-                .monospacedDigit()
-                .foregroundStyle(tint)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(caption).font(DS.Typeface.caption).foregroundStyle(DS.Palette.textMuted)
+    /// A name alone opens the sheet to ask for the amount.
+    private func quickAdd(_ text: String) {
+        if let bill = Self.parse(text) {
+            store.addBill(name: bill.name, amount: bill.amount)
+        } else {
+            router.sheet = .newBill(name: text)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func group(_ title: String, bills: [Bill]) -> some View {
+    /// "Car insurance 35" is a name and an amount. Nil when it does not end in one.
+    static func parse(_ text: String) -> (name: String, amount: Double)? {
+        let words = text.split(separator: " ")
+        guard let last = words.last, words.count > 1,
+            case .value(let amount) = AmountExpression.evaluate(String(last)), amount > 0
+        else { return nil }
+        return (words.dropLast().joined(separator: " "), amount)
+    }
+
+    private func group(
+        _ title: String, bills: [Bill], @ViewBuilder footer: () -> some View
+    ) -> some View {
         VStack(alignment: .leading, spacing: DS.Space.xs) {
             SectionLabel(title)
             VStack(spacing: 0) {
                 ForEach(bills) { bill in
                     BillRow(store: store, bill: bill) { billPendingDeletion = bill }
+                        // A ticked bill travels to the other group instead of vanishing.
+                        .matchedGeometryEffect(id: bill.id, in: rows)
                     if bill.id != bills.last?.id {
                         Divider().padding(.leading, 56)
                     }
                 }
+                footer()
             }
             .surface(padding: DS.Space.xs)
         }
@@ -158,12 +175,10 @@ private struct BillRow: View {
     var body: some View {
         HStack(spacing: DS.Space.s) {
             Button {
-                withAnimation(DS.Motion.quick) { store.setBillHandled(bill, !handled) }
+                withAnimation(DS.Motion.flow) { store.setBillHandled(bill, !handled) }
             } label: {
                 HStack(spacing: DS.Space.s) {
-                    Image(systemName: handled ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 20, weight: .regular))
-                        .foregroundStyle(handled ? DS.Palette.success : DS.Palette.textMuted)
+                    CheckMark(isOn: handled)
                         .frame(width: 36, height: 36)
                     Text(bill.name)
                         .font(DS.Typeface.bodyStrong)
@@ -197,7 +212,7 @@ private struct BillRow: View {
         .onHover { isHovered = $0 }
         .contextMenu {
             Button(handled ? "Mark as still to pay" : "Mark as paid or skipped") {
-                store.setBillHandled(bill, !handled)
+                withAnimation(DS.Motion.flow) { store.setBillHandled(bill, !handled) }
             }
             Button("Edit", systemImage: "pencil") { router.sheet = .editBill(bill) }
             Button("Delete", systemImage: "trash", role: .destructive, action: delete)
@@ -214,10 +229,10 @@ struct BillSheet: View {
     @State private var amount: Double
     @State private var isAmountValid = true
 
-    init(store: LedgerStore, bill: Bill?) {
+    init(store: LedgerStore, bill: Bill?, name: String = "") {
         self.store = store
         self.bill = bill
-        _name = State(initialValue: bill?.name ?? "")
+        _name = State(initialValue: bill?.name ?? name)
         _amount = State(initialValue: bill?.amount ?? 0)
     }
 
@@ -227,7 +242,8 @@ struct BillSheet: View {
                 .focused($isNameFocused)
             AmountField(
                 "Estimate (\(store.settings.currencyCode))", value: $amount,
-                currencyCode: store.settings.currencyCode, isValid: $isAmountValid)
+                currencyCode: store.settings.currencyCode, isValid: $isAmountValid,
+                isProminent: true)
             Text("A rounded guess is fine. This does not change your accounts.")
                 .formHint()
         }

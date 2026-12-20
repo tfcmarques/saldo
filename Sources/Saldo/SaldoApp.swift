@@ -1,4 +1,5 @@
 import AppKit
+import SaldoUI
 import SwiftUI
 
 @main
@@ -7,6 +8,7 @@ enum SaldoMain {
         if CommandLine.arguments.contains("--mcp") {
             MCPServer.run()
         } else {
+            DS.drawsFlat = TestDataMode.isSnapshotting
             SaldoApp.main()
         }
     }
@@ -101,34 +103,23 @@ struct AppRootView: View {
     let appLock: AppLock
     @Environment(AppRouter.self) private var router
     @Environment(\.undoManager) private var undoManager
-    @State private var windowSize = CGSize.zero
 
     var body: some View {
         // The type scale reads this; AppNavigationView's .id rebuilds the pages when it changes.
         let _ = DS.Typeface.scale = store.settings.fontSize.scale
-        let theme = store.settings.theme
-        let _ = (DS.isAmbient, DS.isGlass) = (theme == .ambient, theme == .glass && DS.supportsGlass)
         let _ = DS.customAccent = store.settings.accentColor?.color
         Group {
             if appLock.isUnlocked {
                 AppNavigationView(store: store, appLock: appLock)
-                    // Settings live in here, so changing Text size or theme rebuilds every page.
-                    .id("\(store.settings.fontSize.rawValue) \(DS.isAmbient) \(DS.isGlass) \(store.settings.accentColor?.rawValue ?? "")")
+                    // Settings live in here, so changing Text size or accent rebuilds every page.
+                    .id("\(store.settings.fontSize.rawValue) \(store.settings.accentColor?.rawValue ?? "")")
             } else if !store.hasExistingDatabase && !store.settings.isRegistered {
                 WelcomeScreen(store: store, appLock: appLock)
             } else {
                 LockScreen(store: store, appLock: appLock)
             }
         }
-        .background {
-            PageBackdrop()
-                // It reads DS.isGlass and the accent, which SwiftUI does not track; redraw when
-                // either changes.
-                .id("\(DS.isGlass) \(store.settings.accentColor?.rawValue ?? "")")
-                .ignoresSafeArea()
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { windowSize = $0 }
-        }
-        .environment(\.windowSize, windowSize)
+        .background { DS.Palette.background.ignoresSafeArea() }
         .onAppear {
             WindowSizing.fillScreen()
             appLock.ownerUsername = store.settings.ownerUsername
@@ -170,7 +161,8 @@ struct AppRootView: View {
             }
         }
         .font(DS.Typeface.body)
-        .tint(DS.Palette.accent)
+        // Native controls are ink; the accent is placed by hand where it means something.
+        .tint(DS.Palette.textPrimary)
         .preferredColorScheme(themeOverride(for: store.settings.theme))
         .alert(
             "Could not save",
@@ -195,17 +187,12 @@ struct AppNavigationView: View {
         @Bindable var router = router
         HStack(spacing: 0) {
             Sidebar(store: store, appLock: appLock)
-            if !DS.isGlass {
-                Rectangle()
-                    .fill(DS.Palette.border)
-                    .frame(width: 1)
-                    .ignoresSafeArea()
-            }
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // Page headers set their own top inset, the same in a window and in full screen.
                 .ignoresSafeArea(.container, edges: .top)
                 .pageBackground()
+                .undoToast(store)
         }
         .sheet(item: $router.sheet) { sheet in
             NavigationStack {
@@ -247,7 +234,7 @@ struct AppNavigationView: View {
         case .payDebt(let debt): PayDebtSheet(store: store, debt: debt)
         case .debtDetail(let id): DebtDetailSheet(store: store, debtID: id)
         case .categories: CategoriesSheet(store: store)
-        case .newBill: BillSheet(store: store, bill: nil)
+        case .newBill(let name): BillSheet(store: store, bill: nil, name: name)
         case .editBill(let bill): BillSheet(store: store, bill: bill)
         }
     }
@@ -255,8 +242,7 @@ struct AppNavigationView: View {
 
 private func themeOverride(for theme: AppTheme) -> ColorScheme? {
     switch theme {
-    case .system, .ambient: nil
-    case .glass: .dark
+    case .system: nil
     case .light: .light
     case .dark: .dark
     }

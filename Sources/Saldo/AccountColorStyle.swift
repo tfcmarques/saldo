@@ -1,4 +1,5 @@
 import AppKit
+import SaldoUI
 import SwiftUI
 
 extension PaletteColor {
@@ -78,7 +79,7 @@ struct PaletteColorPicker: View {
     @State private var isPresented = false
 
     var body: some View {
-        LabeledContent(label) {
+        FormRow(label) {
             Button {
                 isPresented.toggle()
             } label: {
@@ -105,45 +106,31 @@ struct PaletteColorPicker: View {
     }
 }
 
-/// The preset colours as a grid of swatches, with a ring on the selected one.
+/// The preset colours, to pick one of.
 struct PaletteSwatchGrid: View {
     let selected: PaletteColor?
     let pick: (PaletteColor) -> Void
 
     var body: some View {
-        LazyVGrid(
-            columns: Array(repeating: GridItem(.fixed(28), spacing: DS.Space.xs), count: 6),
-            spacing: DS.Space.xs
-        ) {
-            ForEach(PaletteColor.presets) { preset in
-                Button {
-                    pick(preset)
-                } label: {
-                    Circle()
-                        .fill(preset.color)
-                        .frame(width: 18, height: 18)
-                        .padding(DS.Space.xxs)
-                        .overlay {
-                            if selected?.rawValue == preset.rawValue {
-                                Circle().strokeBorder(DS.Palette.textPrimary, lineWidth: 1.5)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .help(preset.title)
-            }
+        ColorSwatches(
+            swatches: PaletteColor.presets.map {
+                .init(id: $0.rawValue, title: $0.title, color: $0.color)
+            },
+            selection: selected?.rawValue
+        ) { id in
+            if let color = PaletteColor(rawValue: id) { pick(color) }
         }
     }
 }
 
-/// Settings row for the accent: the theme's own, or one of the preset colours.
+/// Settings row for the accent: Saldo's red, or one of the preset colours.
 struct AccentColorPicker: View {
     let selection: PaletteColor?
     let onChange: (PaletteColor?) -> Void
     @State private var isPresented = false
 
     var body: some View {
-        LabeledContent("Accent") {
+        FormRow("Accent") {
             Button {
                 isPresented.toggle()
             } label: {
@@ -151,17 +138,17 @@ struct AccentColorPicker: View {
                     Circle()
                         .fill(DS.Palette.accent)
                         .frame(width: 12, height: 12)
-                    Text(selection?.title ?? "Theme default")
+                    Text(selection?.title ?? "Saldo red")
                     Image(systemName: "chevron.down")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(DS.Palette.textSecondary)
                 }
             }
             .buttonStyle(.pill(.secondary, compact: true))
-            .help("Choose the colour for selection, focus and key figures")
+            .help("Choose the colour that marks the current page, chart readings and main actions")
             .popover(isPresented: $isPresented, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: DS.Space.s) {
-                    Button("Theme default") {
+                    Button("Saldo red") {
                         onChange(nil)
                         isPresented = false
                     }

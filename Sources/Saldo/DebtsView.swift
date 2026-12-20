@@ -1,3 +1,4 @@
+import SaldoUI
 import SwiftUI
 
 /// What deleting a debt does, shown before it happens.
@@ -32,11 +33,13 @@ struct DebtDetailSheet: View {
                         Text(debtDeletionMessage(debt, store: store))
                     }
             } else {
-                ContentUnavailableView("This debt was deleted", systemImage: "creditcard")
+                EmptyState(title: "This debt was deleted", systemImage: "creditcard")
+                    .frame(maxHeight: .infinity)
             }
         }
         .frame(width: 600, height: 560)
         .pageBackground()
+        .undoToast(store)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Done") { dismiss() }
@@ -55,15 +58,21 @@ struct DebtRow: View {
             Image(systemName: "line.3.horizontal")
                 .foregroundStyle(DS.Palette.textMuted)
                 .help("Drag to reorder")
-            IconBubble(systemName: debt.icon.rawValue, tint: debt.color.color)
+            IconTile(systemName: debt.icon.rawValue, tint: debt.color.color)
             VStack(alignment: .leading, spacing: 2) {
                 Text(debt.name).font(DS.Typeface.bodyStrong)
                 DetailLine([debt.direction.rawValue, debt.note])
             }
             Spacer()
+            ProgressBar(
+                value: store.paid(for: debt), total: debt.principal, tint: debt.color.color
+            )
+            .frame(width: 120)
+            .help("How much is paid back")
             Text(store.remaining(for: debt), format: .currency(code: store.currencyCode(for: debt)))
                 .font(DS.Typeface.bodyStrong)
                 .monospacedDigit()
+                .frame(minWidth: 110, alignment: .trailing)
                 .foregroundStyle(
                     store.remaining(for: debt) > 0.004 ? DS.Palette.textPrimary : DS.Palette.success)
         }
@@ -98,7 +107,7 @@ struct DebtDetail: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 16) {
-            IconBubble(systemName: debt.icon.rawValue, tint: debt.color.color, size: 48)
+            IconTile(systemName: debt.icon.rawValue, tint: debt.color.color, size: 48)
             VStack(alignment: .leading, spacing: DS.Space.xxs) {
                 Text(debt.name).font(DS.Typeface.title1)
                 DetailLine([
@@ -111,10 +120,9 @@ struct DebtDetail: View {
             VStack(alignment: .trailing, spacing: 3) {
                 Text(remaining > 0.004 ? "Left" : "Paid off")
                     .formHint()
-                Text(remaining, format: .currency(code: code))
-                    .font(DS.Typeface.figure)
-                    .monospacedDigit()
-                    .foregroundStyle(remaining > 0.004 ? DS.Palette.textPrimary : DS.Palette.success)
+                FigureText(
+                    amount: remaining, currencyCode: code,
+                    tint: remaining > 0.004 ? DS.Palette.textPrimary : DS.Palette.success)
             }
         }
     }
@@ -171,8 +179,7 @@ struct DebtDetail: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Payments").font(DS.Typeface.title3)
             if payments.isEmpty {
-                Text("No payments yet")
-                    .foregroundStyle(DS.Palette.textSecondary)
+                EmptyState(title: "No payments yet", systemImage: "banknote")
             } else {
                 ForEach(payments) { entry in
                     HStack(spacing: 12) {
@@ -259,10 +266,13 @@ struct DebtSheet: View {
                 if hasPayments, let debt {
                     LabeledContent("Direction", value: debt.direction.rawValue)
                 } else {
-                    Picker("Direction", selection: $direction) {
-                        ForEach(DebtDirection.allCases) { Text($0.rawValue).tag($0) }
+                    FormRow("Direction") {
+                        SegmentedPicker(
+                            "Direction", selection: $direction,
+                            options: DebtDirection.allCases.map {
+                                PillOption(value: $0, label: $0.rawValue)
+                            })
                     }
-                    .pickerStyle(.segmented)
                 }
                 CurrencyPicker(currency: $currency, store: store)
                 AmountField(
@@ -273,7 +283,7 @@ struct DebtSheet: View {
                         .formHint()
                 }
                 TextField("Description", text: $note, prompt: Text("Car loan"))
-                DatePicker("Started", selection: $startedAt, displayedComponents: .date)
+                FormRow("Started") { DayPicker(title: "Started", date: $startedAt) }
             }
             Section("Appearance") {
                 Picker("Icon", selection: $icon) {
@@ -348,7 +358,15 @@ struct PayDebtSheet: View {
                 }
             }
             AmountField(
-                "Amount (\(code))", value: $amount, currencyCode: code, isValid: $isAmountValid)
+                "Amount (\(code))", value: $amount, currencyCode: code, isValid: $isAmountValid,
+                isProminent: true)
+            if amount != remaining {
+                FormRow("Everything left") {
+                    Button(remaining.formatted(.currency(code: code))) { amount = remaining }
+                        .buttonStyle(.pill(.secondary, compact: true))
+                        .help("Fill in everything that is left")
+                }
+            }
             if exceedsRemaining {
                 Text("That's more than the \(remaining.formatted(.currency(code: code))) still left")
                     .font(DS.Typeface.caption)
@@ -364,8 +382,9 @@ struct PayDebtSheet: View {
                 .formHint()
             }
             TextField("Description", text: $note, prompt: Text(debt.name))
-            DatePicker(
-                "Date", selection: $date, in: ...Date(), displayedComponents: .date)
+            FormRow("Date") {
+                DayPicker(title: "Date", date: $date, range: .distantPast ... .now)
+            }
         }
         .formStyle(.grouped)
         .pageList()

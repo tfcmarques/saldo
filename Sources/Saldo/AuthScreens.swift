@@ -1,5 +1,6 @@
 import LocalAuthentication
 import LocalAuthenticationEmbeddedUI
+import SaldoUI
 import SwiftUI
 
 /// Apple's Touch ID glyph, placed in the window so a fingerprint check needs no system popup.
@@ -37,7 +38,7 @@ struct FingerprintPrompt: View {
                 .id(ObjectIdentifier(appLock.fingerprintContext))
                 .frame(width: 52, height: 52)
                 .frame(width: 96, height: 96)
-                .background(DS.Palette.surface, in: Circle())
+                .background(DS.Palette.textPrimary.opacity(0.06), in: Circle())
                 .accessibilityLabel("Touch ID")
             Text(caption)
                 .font(DS.Typeface.small)
@@ -92,7 +93,7 @@ struct WelcomeScreen: View {
             }
 
             HStack(spacing: 12) {
-                IconBubble(systemName: "person", tint: DS.Palette.accent, size: 40)
+                IconTile(systemName: "person", size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(fullName).font(DS.Typeface.title3)
                     Text("Mac user \u{201C}\(NSUserName())\u{201D}")
@@ -101,9 +102,7 @@ struct WelcomeScreen: View {
             }
             .padding(DS.Space.m)
             .frame(width: 320, alignment: .leading)
-            .background(
-                DS.Palette.surface,
-                in: RoundedRectangle(cornerRadius: DS.Radius.card, style: .continuous))
+            .background(CardBackground())
 
             Text(
                 "Saldo will be registered to this Mac user. The ledger is encrypted on this Mac and unlocks with your fingerprint or your Mac password."
@@ -136,9 +135,7 @@ struct WelcomeScreen: View {
                     .frame(width: 380)
             }
         }
-        .padding(DS.Space.xxl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .pageBackground()
+        .authCard()
         .onAppear {
             if TestDataMode.isActive { register() }
         }
@@ -207,9 +204,7 @@ struct LockScreen: View {
                     .formHint()
             }
         }
-        .padding(DS.Space.xxl)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .pageBackground()
+        .authCard()
         .alert(
             "This Saldo belongs to \(store.settings.ownerName)",
             isPresented: Binding(
@@ -231,5 +226,16 @@ struct LockScreen: View {
                 "It was registered to the Mac user \u{201C}\(store.settings.ownerUsername)\u{201D}. You are signed in as \u{201C}\(NSUserName())\u{201D}. Continuing registers you as the owner instead."
             )
         }
+    }
+}
+
+extension View {
+    /// The lock and welcome screens: a card in the middle of a field of dots.
+    fileprivate func authCard() -> some View {
+        padding(DS.Space.xxl)
+            .background(CardBackground())
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { DotField().ignoresSafeArea() }
+            .pageBackground()
     }
 }

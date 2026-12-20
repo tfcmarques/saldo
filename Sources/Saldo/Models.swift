@@ -433,10 +433,6 @@ enum AppTheme: String, CaseIterable, Identifiable {
     case system = "System"
     case light = "Light"
     case dark = "Dark"
-    /// Follows the system's light or dark appearance with the Ambient tokens.
-    case ambient = "Ambient"
-    /// Frosted panels on green and black with Liquid Glass controls (macOS 26). Always dark.
-    case glass = "Glass"
 
     var id: String { rawValue }
 }
@@ -471,7 +467,7 @@ struct AppSettings: Hashable {
     /// Savings account that new expenses round up into by default. Nil turns spare change off.
     var spareChangeAccountID: UUID?
     var spareChangeMultiplier: Int = 1
-    /// Replaces the theme's accent. Nil keeps each theme's own.
+    /// Replaces Saldo's red. Nil keeps it.
     var accentColor: PaletteColor?
 
     static let spareChangeMultipliers = [1, 2, 3, 4, 5, 10]

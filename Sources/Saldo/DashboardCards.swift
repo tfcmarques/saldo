@@ -1,48 +1,17 @@
 import Charts
+import SaldoUI
 import SwiftUI
 
-extension View {
-    func dashboardCard(fillHeight: Bool = false, glow: Color? = nil) -> some View {
-        surface(fillHeight: fillHeight, glow: glow)
-    }
-}
-
-struct ChartTooltip: View {
-    let title: String
-    let value: String
-    var detail: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(DS.Typeface.caption.weight(.semibold))
-            Text(value)
-                .font(DS.Typeface.caption)
-            if let detail {
-                Text(detail)
-                    .font(DS.Typeface.micro)
-                    .foregroundStyle(DS.Palette.textSecondary)
-            }
+extension AccountType {
+    /// Told apart from each other on a chart; unrelated to the colours of the accounts.
+    var chartColor: Color {
+        switch self {
+        case .cash: DS.Palette.success
+        case .checking: DS.Palette.textPrimary
+        case .savings: Color(light: 0x0E7C9C, dark: 0x4CC3E0)
+        case .investment: DS.Palette.warning
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(
-            DS.Palette.surfaceRaised,
-            in: RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
-                .strokeBorder(DS.Palette.border))
-        .fixedSize()
-        .allowsHitTesting(false)
     }
-}
-
-func chartTooltipPosition(_ anchor: CGPoint, in size: CGSize) -> CGPoint {
-    CGPoint(
-        x: min(max(anchor.x, 72), max(72, size.width - 72)),
-        y: min(max(anchor.y - 34, 22), max(22, size.height - 22))
-    )
 }
 
 private struct FlowPoint: Identifiable {
@@ -55,6 +24,7 @@ private struct FlowPoint: Identifiable {
 
 struct CashFlowCard: View {
     let store: LedgerStore
+    @Environment(AppRouter.self) private var router
     @State private var hover: CashFlowHover?
 
     var body: some View {
@@ -70,11 +40,7 @@ struct CashFlowCard: View {
 
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Cash flow").font(DS.Typeface.title3)
-                    Text("Income and expenses, last 6 months")
-                        .formHint()
-                }
+                CardTitle("Cash flow", detail: "Income and expenses, last 6 months")
                 Spacer()
                 VStack(alignment: .trailing, spacing: 3) {
                     Text(rateText(currentRate))
@@ -92,9 +58,9 @@ struct CashFlowCard: View {
                 )
                 .foregroundStyle(by: .value("Type", point.label))
                 .position(by: .value("Type", point.label))
-                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             }
-            .chartForegroundStyleScale(["Income": DS.Palette.success, "Expenses": DS.Palette.danger])
+            .chartForegroundStyleScale(["Income": DS.Palette.success, "Expenses": DS.Palette.textPrimary])
             .chartXAxis {
                 AxisMarks(values: .stride(by: .month)) { _ in
                     AxisValueLabel(format: .dateTime.month(.abbreviated))
@@ -117,6 +83,16 @@ struct CashFlowCard: View {
                                 hover = nil
                             }
                         }
+                        .onTapGesture { place in
+                            guard
+                                let bar = cashFlowHover(
+                                    at: place, proxy: proxy, geometry: geometry, flows: flows)
+                            else { return }
+                            router.openLedger(
+                                LedgerFilter(
+                                    kind: bar.label == "Income" ? .income : .expense,
+                                    period: .month(of: bar.month)))
+                        }
                     if let hover {
                         ChartTooltip(
                             title: hover.label,
@@ -133,7 +109,7 @@ struct CashFlowCard: View {
             Text("Six-month savings rate: \(rateText(sixMonthRate))")
                 .formHint()
         }
-        .dashboardCard(fillHeight: true, glow: DS.Palette.success)
+        .surface(fillHeight: true)
     }
 
     private func rateText(_ rate: Double?) -> String {
@@ -141,37 +117,24 @@ struct CashFlowCard: View {
         return rate.formatted(.percent.precision(.fractionLength(0)))
     }
 
+    /// The bar whose half of the month the pointer is in, at any height.
     private func cashFlowHover(
         at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy, flows: [MonthlyFlow]
     ) -> CashFlowHover? {
         guard let plotFrame = proxy.plotFrame else { return nil }
         let frame = geometry[plotFrame]
-        guard frame.contains(location) else { return nil }
-        let x = location.x - frame.origin.x
-        let y = location.y - frame.origin.y
-        var nearest: (flow: MonthlyFlow, center: CGFloat)?
-        for flow in flows {
-            guard let center = proxy.position(forX: flow.month) else { continue }
-            if nearest == nil || abs(x - center) < abs(x - nearest!.center) {
-                nearest = (flow, center)
-            }
-        }
-        guard let nearest, abs(x - nearest.center) < 36 else { return nil }
-        let income = x <= nearest.center
-        let amount = income ? nearest.flow.income : nearest.flow.expenses
-        guard amount > 0,
-            let top = proxy.position(forY: amount),
-            let base = proxy.position(forY: 0)
+        guard frame.contains(location), let date: Date = proxy.value(atX: location.x - frame.minX),
+            let flow = flows.last(where: { $0.month <= date }),
+            let month = Calendar.current.dateInterval(of: .month, for: flow.month),
+            // Income is drawn left of the middle of its month, expenses right of it.
+            let middle = proxy.position(forX: month.start.addingTimeInterval(month.duration / 2))
         else { return nil }
-        let low = min(top, base) - 6
-        let high = max(top, base) + 6
-        guard y >= low && y <= high else { return nil }
+        let isIncome = location.x - frame.minX < middle
+        let amount = isIncome ? flow.income : flow.expenses
+        guard amount > 0, let top = proxy.position(forY: amount) else { return nil }
         return CashFlowHover(
-            label: income ? "Income" : "Expenses",
-            month: nearest.flow.month,
-            amount: amount,
-            location: CGPoint(x: frame.origin.x + nearest.center, y: frame.origin.y + min(top, base))
-        )
+            label: isIncome ? "Income" : "Expenses", month: flow.month, amount: amount,
+            location: CGPoint(x: frame.minX + middle, y: frame.minY + top))
     }
 }
 
@@ -184,177 +147,99 @@ private struct CashFlowHover: Equatable {
 
 struct CategorySpendingCard: View {
     let store: LedgerStore
-    @State private var hover: SpendingHover?
+    /// Room for the list beside the ring.
+    let isWide: Bool
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
-        let spending = store.categorySpending()
-        let total = spending.reduce(0) { $0 + $1.amount }
+        let spending = store.categorySpending(limit: isWide ? 7 : 5)
         let code = store.settings.currencyCode
 
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Spending by category").font(DS.Typeface.title3)
-                Text(Date.now.formatted(.dateTime.month(.wide).year()))
-                    .formHint()
-            }
-
+        VStack(alignment: .leading, spacing: DS.Space.m) {
+            CardTitle("Spending by category", detail: Date.now.formatted(.dateTime.month(.wide).year()))
             if spending.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "chart.pie")
-                        .font(DS.Typeface.title2)
-                        .foregroundStyle(DS.Palette.textSecondary)
-                    Text("No spending this month")
-                        .font(DS.Typeface.small.weight(.medium))
-                    Text("Expenses you add will show up here")
-                        .font(DS.Typeface.caption)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(DS.Palette.textSecondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                EmptyState(
+                    title: "No spending this month", systemImage: "chart.pie",
+                    message: "Expenses you add will show up here"
+                )
+                .frame(maxHeight: .infinity)
             } else {
-                Chart(spending) { item in
-                    SectorMark(
-                        angle: .value("Spent", item.amount),
-                        innerRadius: .ratio(0.62),
-                        angularInset: 1.5
-                    )
-                    .foregroundStyle(by: .value("Category", item.name))
+                BreakdownRing(
+                    parts: spending.map {
+                        .init(
+                            title: $0.name, amount: $0.amount,
+                            color: $0.categoryColor?.color ?? .gray)
+                    }, totalTitle: "spent"
+                ) {
+                    $0.formatted(.currency(code: code))
+                } pick: { part in
+                    // "Other" is several categories, so it opens the whole month.
+                    let isOther = spending.first { $0.name == part.title }?.categoryColor == nil
+                    router.openLedger(
+                        LedgerFilter(
+                            kind: .expense, category: isOther ? nil : part.title,
+                            period: .month(of: .now)))
                 }
-                .chartForegroundStyleScale(
-                    domain: spending.map(\.name),
-                    range: spending.map { $0.categoryColor?.color ?? Color.gray }
-                )
-                .chartLegend(.hidden)
-                .chartOverlay { proxy in
-                    GeometryReader { geometry in
-                        Rectangle()
-                            .fill(.clear)
-                            .contentShape(Rectangle())
-                            .onContinuousHover { phase in
-                                switch phase {
-                                case .active(let location):
-                                    let next = spendingHover(
-                                        at: location, proxy: proxy, geometry: geometry,
-                                        spending: spending, total: total)
-                                    if hover != next { hover = next }
-                                case .ended:
-                                    hover = nil
-                                }
-                            }
-                    }
-                }
-                .overlay {
-                    VStack(spacing: 2) {
-                        Text(total, format: .currency(code: code))
-                            .font(DS.Typeface.caption.weight(.semibold))
-                            .minimumScaleFactor(0.6)
-                            .lineLimit(1)
-                        Text("spent").font(DS.Typeface.micro).foregroundStyle(DS.Palette.textSecondary)
-                    }
-                    .frame(maxWidth: 64)
-                }
-                .frame(width: 96, height: 96)
-                .clipped()
-                .frame(maxWidth: .infinity)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(spending) { item in
-                        HStack(spacing: 8) {
-                            Circle()
-                                .fill(item.categoryColor?.color ?? Color.gray)
-                                .frame(width: 8, height: 8)
-                            Text(item.name).font(DS.Typeface.small).lineLimit(1)
-                            Spacer(minLength: 8)
-                            Text(item.amount, format: .currency(code: code))
-                                .font(DS.Typeface.small.weight(.medium))
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
+                .frame(maxHeight: .infinity)
             }
         }
-        .overlay(alignment: .topLeading) {
-            if let hover {
-                ChartTooltip(
-                    title: hover.name,
-                    value: hover.amount.formatted(.currency(code: code)),
-                    detail: hover.share.formatted(.percent.precision(.fractionLength(0)))
-                        + " of spending"
-                )
-                .padding(DS.Space.s)
-            }
-        }
-        .dashboardCard(fillHeight: true, glow: spending.first?.categoryColor?.color)
-    }
-
-    private func spendingHover(
-        at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy,
-        spending: [CategorySpend], total: Double
-    ) -> SpendingHover? {
-        guard total > 0, let plotFrame = proxy.plotFrame else { return nil }
-        let frame = geometry[plotFrame]
-        let center = CGPoint(x: frame.midX, y: frame.midY)
-        let dx = location.x - center.x
-        let dy = location.y - center.y
-        let distance = hypot(dx, dy)
-        let outer = min(frame.width, frame.height) / 2
-        guard distance >= outer * 0.5 && distance <= outer * 1.08 else { return nil }
-        var angle = atan2(dx, -dy)
-        if angle < 0 { angle += 2 * .pi }
-        let fraction = angle / (2 * .pi)
-        var covered = 0.0
-        for item in spending {
-            covered += item.amount / total
-            if fraction <= covered {
-                return SpendingHover(name: item.name, amount: item.amount, share: item.amount / total)
-            }
-        }
-        return nil
+        .surface(fillHeight: true)
     }
 }
 
-private struct SpendingHover: Equatable {
-    let name: String
-    let amount: Double
-    let share: Double
+/// When money goes out, day by day. Clicking a day opens its entries.
+struct DailySpendingCard: View {
+    let store: LedgerStore
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        let days = store.dailySpending().filter { $0.value > 0 }
+        let code = store.settings.currencyCode
+        let month = LedgerFilter.Period.month(of: .now).days
+        let thisMonth = days.filter { month.contains($0.key) }
+        let elapsed = Calendar.current.component(.day, from: .now)
+        let busiest = thisMonth.max { $0.value < $1.value }
+
+        VStack(alignment: .leading, spacing: DS.Space.m) {
+            CardTitle("Spending by day", detail: "The stronger the square, the more you spent")
+            DayHeatmap(values: days) {
+                $0.formatted(.currency(code: code))
+            } pick: { day in
+                router.openLedger(LedgerFilter(kind: .expense, period: .day(day)))
+            }
+            Spacer(minLength: 0)
+            HStack(alignment: .top, spacing: DS.Space.m) {
+                KeyFigure(
+                    "A day this month", amount: thisMonth.values.reduce(0, +) / Double(elapsed),
+                    currencyCode: code
+                ) { Text("On average") }
+                if let busiest {
+                    Divider()
+                    KeyFigure("Biggest day", amount: busiest.value, currencyCode: code) {
+                        Text(dayTitle(busiest.key))
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .surface(fillHeight: true)
+    }
 }
 
-struct AccountTypeAllocationChart: View {
-    struct Slice: Identifiable {
-        let type: AccountType
-        let amount: Double
-        var id: String { type.id }
-    }
+/// The title of a card, with what it covers.
+struct CardTitle: View {
+    let title: String
+    let detail: String
 
-    let slices: [Slice]
-
-    static func color(for type: AccountType) -> Color {
-        switch type {
-        case .cash: DS.Palette.success
-        case .checking: DS.Palette.accent
-        case .savings: Color(light: 0x00A3C4, dark: 0x2EC4E0)
-        case .investment: DS.Palette.warning
-        }
+    init(_ title: String, detail: String) {
+        self.title = title
+        self.detail = detail
     }
 
     var body: some View {
-        let positive = slices.filter { $0.amount > 0 }
-        if !positive.isEmpty {
-            Chart(positive) { slice in
-                SectorMark(
-                    angle: .value("Balance", slice.amount),
-                    innerRadius: .ratio(0.6),
-                    angularInset: 1.5
-                )
-                .foregroundStyle(by: .value("Type", slice.type.rawValue))
-            }
-            .chartForegroundStyleScale(
-                domain: positive.map { $0.type.rawValue },
-                range: positive.map { Self.color(for: $0.type) }
-            )
-            .chartLegend(.hidden)
-            .frame(height: 120)
-            .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(DS.Typeface.title3)
+            Text(detail).formHint()
         }
     }
 }
@@ -399,7 +284,7 @@ struct ScheduledPaymentsCard: View {
                     }
                 }
             }
-            .dashboardCard(glow: DS.Palette.warning)
+            .surface()
         }
     }
 
@@ -464,7 +349,7 @@ private struct ScheduledPaymentRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            IconBubble(
+            IconTile(
                 systemName: category?.icon.rawValue ?? "calendar.badge.clock",
                 tint: category?.color.color ?? DS.Palette.warning)
             VStack(alignment: .leading, spacing: 2) {
@@ -482,7 +367,7 @@ private struct ScheduledPaymentRow: View {
                         set: { store.setCountsInAvailable(entry, $0) }
                     )
                 )
-                .toggleStyle(.checkbox)
+                .toggleStyle(.check)
                 .help("Take this payment out of available cash now, before it posts")
             }
             Text(
@@ -527,6 +412,7 @@ struct RecentActivityCard: View {
                     .buttonStyle(.pill(.tertiary, compact: true))
                     .help("Open the Ledger (⌘2)")
             }
+            .frame(height: 18)
             if recent.isEmpty {
                 Text("No entries yet")
                     .font(DS.Typeface.small)
@@ -540,7 +426,7 @@ struct RecentActivityCard: View {
             }
             Spacer(minLength: 0)
         }
-        .dashboardCard(fillHeight: true)
+        .surface(fillHeight: true)
     }
 }
 
@@ -561,7 +447,7 @@ private struct RecentRow: View {
     var body: some View {
         TransactionRow(
             symbol: entry.isTransfer ? "arrow.left.arrow.right" : (category?.icon.rawValue ?? "tag"),
-            tint: entry.isTransfer ? DS.Palette.textSecondary : (category?.color.color ?? DS.Palette.accent),
+            tint: entry.isTransfer ? DS.Palette.textSecondary : (category?.color.color ?? DS.Palette.textPrimary),
             title: store.title(for: entry, bothSides: showsBothSides),
             details: [
                 entry.displayNote, showsBothSides ? "" : account?.name ?? "Deleted account",

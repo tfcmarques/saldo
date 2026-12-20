@@ -48,6 +48,17 @@ extension LedgerStore {
         return flows.reduce(0) { $0 + $1.net } / income
     }
 
+    /// What was spent on each day, keyed by its start.
+    func dailySpending() -> [Date: Double] {
+        entries.reduce(into: [:]) { days, entry in
+            guard entry.kind == .expense, !entry.isTransfer, !isPending(entry),
+                entry.source != .reconciliation
+            else { return }
+            days[startOfDay(entry.date), default: 0] += toBase(
+                entry.countedAmount, accountID: entry.accountID)
+        }
+    }
+
     func categorySpending(during date: Date = .now, limit: Int = 6) -> [CategorySpend] {
         guard let month = Calendar.current.dateInterval(of: .month, for: date) else { return [] }
         let days = month.start..<month.end

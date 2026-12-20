@@ -1,3 +1,4 @@
+import SaldoUI
 import SwiftUI
 
 struct TransferSheet: View {
@@ -67,14 +68,14 @@ struct TransferSheet: View {
             }
             AmountField(
                 "Amount (\(fromCurrency))", value: $amount, currencyCode: fromCurrency,
-                isValid: $isAmountValid)
+                isValid: $isAmountValid, isProminent: true)
             if needsConversion {
                 AmountField(
                     "Amount received (\(toCurrency))", value: receivedBinding,
                     currencyCode: toCurrency, isValid: $isReceivedValid)
             }
             TextField("Description", text: $note, prompt: Text("Optional"))
-            DatePicker("Date", selection: $date, displayedComponents: .date)
+            FormRow("Date") { DayPicker(title: "Date", date: $date) }
             if fromID == toID {
                 Text("Choose two different accounts")
                     .font(DS.Typeface.caption)

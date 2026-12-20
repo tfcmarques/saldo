@@ -7,9 +7,13 @@ let package = Package(
     products: [
         .executable(name: "Saldo", targets: ["Saldo"])
     ],
+    dependencies: [
+        .package(path: "Packages/SaldoUI")
+    ],
     targets: [
         .executableTarget(
             name: "Saldo",
+            dependencies: ["SaldoUI"],
             resources: [.copy("Resources/AppIcon.png")],
             linkerSettings: [.linkedLibrary("sqlite3")]
         )

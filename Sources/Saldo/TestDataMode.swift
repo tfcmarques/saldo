@@ -102,6 +102,10 @@ extension LedgerStore {
             date: calendar.date(byAdding: .day, value: 5, to: .now) ?? .now,
             accountID: everyday.id)
         seedSplitExpenses(paidFrom: everyday, spareChangeInto: savings, day: day)
+        MainActor.assumeIsolated {
+            assert(BillsView.parse("Car insurance 35").map { $0 == ("Car insurance", 35) } ?? false)
+            assert(BillsView.parse("Rent") == nil && BillsView.parse("35") == nil)
+        }
         _ = addBill(name: "Rent", amount: 950)
         _ = addBill(name: "Phone", amount: 18)
         _ = addDebt(
@@ -155,6 +159,24 @@ extension LedgerStore {
         assert(near(netWorth, worthBefore - 30))
         receive(25)
 
+        // The chart has to end on the figure above it, debts and money owed back included.
+        assert(near(netWorthHistory(since: nil).last?.balance ?? 0, netWorth))
+
+        // Deleting the expense takes its spare change and its money back with it, as one thing,
+        // and bringing it back restores every row.
+        nonisolated(unsafe) let store = self
+        MainActor.assumeIsolated {
+            let before = Set(store.entries)
+            guard let current = store.entries.first(where: { $0.id == shop.id }) else {
+                return assertionFailure()
+            }
+            store.deleteEntries([current])
+            assert(before.count - store.entries.count == 4)
+            assert(store.lastDeletion?.title == "Entry deleted")
+            store.restoreLastDeletion(undoManager: nil)
+            assert(Set(store.entries) == before && store.lastDeletion == nil)
+        }
+
         addEntry(
             kind: .expense, category: "Eating out", note: "Dinner for two", amount: 64, date: day(1),
             accountID: account.id, splitAmount: 32)
@@ -163,6 +185,7 @@ extension LedgerStore {
 
 #if DEBUG
     import AppKit
+    import SaldoUI
 
     /// With test data and `SALDO_SNAPSHOT_DIR`, renders each section at two widths to PNGs,
     /// then quits. Draws the window itself, so it needs no Screen Recording permission.
@@ -172,7 +195,7 @@ extension LedgerStore {
 
         static func runIfRequested(router: AppRouter, store: LedgerStore) {
             let environment = ProcessInfo.processInfo.environment
-            // `SALDO_TEST_THEME=Glass` opens test data in that theme, for trying it by hand.
+            // `SALDO_TEST_THEME=Dark` opens test data in that theme, for trying it by hand.
             if TestDataMode.isActive, !hasStarted,
                 let theme = environment["SALDO_TEST_THEME"].flatMap(AppTheme.init(rawValue:))
             {
@@ -182,7 +205,7 @@ extension LedgerStore {
                 if let section = environment["SALDO_TEST_SECTION"].flatMap(AppSection.init(rawValue:)) {
                     router.selection = section
                 }
-                // `SALDO_TEST_ACCENT=purple` replaces the theme's accent with that preset.
+                // `SALDO_TEST_ACCENT=purple` replaces Saldo's red with that preset.
                 if let accent = environment["SALDO_TEST_ACCENT"].flatMap(PaletteColor.init(rawValue:)) {
                     store.updateAccentColor(accent)
                 }
@@ -248,25 +271,6 @@ extension LedgerStore {
                         }
                     }
                 }
-                // The Ambient and Glass themes, dark then light.
-                for theme in [AppTheme.ambient, .glass] {
-                    store.updateTheme(theme)
-                    for (name, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
-                        NSApp.appearance = NSAppearance(named: appearance)
-                        for section in AppSection.allCases {
-                            router.selection = section
-                            NSApp.activate(ignoringOtherApps: true)
-                            window.orderFrontRegardless()
-                            try? await Task.sleep(for: .seconds(1))
-                            save(
-                                window,
-                                to: folder.appendingPathComponent(
-                                    "\(section.rawValue)-\(theme.rawValue)-\(name).png"))
-                        }
-                    }
-                }
-                store.updateTheme(.system)
-                try? await Task.sleep(for: .seconds(1))
                 // The same page at the Large text size, then back to Standard.
                 store.updateFontSize(.large)
                 router.selection = .ledger
@@ -281,7 +285,7 @@ extension LedgerStore {
                     ("NewEntry", .newEntry(.expense)), ("NewScheduledPayment", .newScheduledPayment),
                     ("NewTransfer", .newTransfer), ("NewAccount", .newAccount),
                     ("UpdateValue", .reconcileAccount(store.openAccounts.first)),
-                    ("NewDebt", .newDebt), ("Categories", .categories), ("NewBill", .newBill),
+                    ("NewDebt", .newDebt), ("Categories", .categories), ("NewBill", .newBill()),
                 ]
                 if let entry = store.entries.first(where: { !$0.isTransfer }) {
                     sheets.append(("EditEntry", .editEntry(entry)))
@@ -292,14 +296,34 @@ extension LedgerStore {
                 if let debt = store.debts.first {
                     sheets += [("DebtDetail", .debtDetail(debt.id)), ("PayDebt", .payDebt(debt))]
                 }
-                for (name, sheet) in sheets {
-                    router.sheet = sheet
-                    try? await Task.sleep(for: .seconds(1.2))
-                    if let attached = window.attachedSheet {
-                        save(attached, to: folder.appendingPathComponent("\(name).png"))
+                for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                    NSApp.appearance = NSAppearance(named: appearance)
+                    for (name, sheet) in sheets {
+                        router.sheet = sheet
+                        try? await Task.sleep(for: .seconds(1.2))
+                        if let attached = window.attachedSheet {
+                            save(
+                                attached,
+                                to: folder.appendingPathComponent("\(name)-\(suffix).png"))
+                        }
+                        router.sheet = nil
+                        try? await Task.sleep(for: .seconds(0.8))
                     }
-                    router.sheet = nil
-                    try? await Task.sleep(for: .seconds(0.8))
+                }
+                // The lock screen, in a window of its own because the app is unlocked here.
+                for (suffix, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                    let lock = NSWindow(
+                        contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
+                        styleMask: .titled, backing: .buffered, defer: false)
+                    lock.isReleasedWhenClosed = false
+                    lock.appearance = NSAppearance(named: appearance)
+                    lock.contentView = NSHostingView(
+                        rootView: LockScreen(store: store, appLock: AppLock())
+                            .font(DS.Typeface.body))
+                    lock.orderFront(nil)
+                    try? await Task.sleep(for: .seconds(1))
+                    save(lock, to: folder.appendingPathComponent("Lock-\(suffix).png"))
+                    lock.close()
                 }
                 NSApp.terminate(nil)
             }

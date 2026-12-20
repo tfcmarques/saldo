@@ -51,17 +51,17 @@ your Mac password, and nothing is sent to a server unless you choose to
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/dashboard-light.png" alt="Dashboard in light mode showing net worth, quick actions, key figures, account cards, a net worth chart, cash flow and recent activity">
+      <img src="docs/images/dashboard-light.png" alt="Dashboard in light mode showing net worth with its history, key figures, account cards, cash flow, spending by category and by day, and recent activity">
       <br><sub><b>Dashboard</b>: net worth, key figures, charts and recent activity</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/images/dashboard-dark.png" alt="The same dashboard in dark mode">
-      <br><sub><b>Dark mode</b>: designed as its own theme</sub>
+      <br><sub><b>Dark mode</b>: designed on its own, not inverted</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/ledger.png" alt="Ledger grouped by day with search, filters, a split bill waiting for reimbursement and a scheduled payment">
+      <img src="docs/images/ledger.png" alt="Ledger grouped by day with money in and out, filters, a split bill waiting for reimbursement and a scheduled payment">
       <br><sub><b>Ledger</b>: entries grouped by day, with search and filters</sub>
     </td>
     <td align="center" width="50%">
@@ -84,9 +84,9 @@ your Mac password, and nothing is sent to a server unless you choose to
 - 📈 **Update value:** match an account to its real balance; Saldo records the gain or loss.
 - 🤝 **Debts:** track money you owe or are owed, and record payments from your accounts.
 - ✅ **Monthly bills:** a checklist of what repeats each month that shows what is left, without creating ledger entries.
-- 📊 **Dashboard:** net worth with its change over time, balance history, six months of cash flow, spending by category and recent activity.
+- 📊 **Dashboard:** net worth and its history, six months of cash flow, spending by category and by day, and recent activity. Click any of them to see the entries behind it.
 - 🔒 **Privacy:** an AES-GCM encrypted database, Touch ID right in the lock screen or your Mac password, and auto-lock after inactivity or when the Mac sleeps.
-- 🎨 **Appearance:** light, dark, Ambient and Glass (macOS 26) themes, an accent colour you can pick or leave to the theme, and a Text size setting.
+- 🎨 **Appearance:** light and dark, with Liquid Glass controls on macOS 26, an accent colour you can pick, and a Text size setting.
 - 💾 **Backups:** a daily encrypted backup kept for 30 days, manual backup and restore, and CSV export.
 - 🤖 **Claude:** an optional, read-only MCP server, so Claude can analyse your finances.
 - 🧮 **Calculator amounts:** type `12.50 + 3` or `100 - 10%` into any amount field.
@@ -127,10 +127,10 @@ only work in **debug** builds; release builds ignore them.
 | Name | Description | Required | Default |
 |---|---|---|---|
 | `SALDO_TEST_DATA_DIR` | Keeps all data and preferences in this folder instead of your real Saldo data, skips Touch ID, and fills an empty ledger with sample data. | No | Not set (uses your real data) |
-| `SALDO_SNAPSHOT_DIR` | With `SALDO_TEST_DATA_DIR`, saves a picture of every section in every theme, light and dark, and of every sheet to this folder, then quits. | No | Not set |
-| `SALDO_TEST_THEME` | With `SALDO_TEST_DATA_DIR`, opens in this theme (`Ambient`, `Glass`, ...). | No | Not set |
+| `SALDO_SNAPSHOT_DIR` | With `SALDO_TEST_DATA_DIR`, saves a picture of every section and every sheet, light and dark, to this folder, then quits. Liquid Glass shows as a flat fill in these pictures. | No | Not set |
+| `SALDO_TEST_THEME` | With `SALDO_TEST_DATA_DIR`, opens in this theme (`System`, `Light`, `Dark`). | No | Not set |
 | `SALDO_TEST_SECTION` | With `SALDO_TEST_THEME`, opens this section (`Dashboard`, `Ledger`, `Accounts`, `Bills`, `Settings`). | No | Not set |
-| `SALDO_TEST_ACCENT` | With `SALDO_TEST_THEME`, uses this accent preset (`purple`, `orange`, ...) instead of the theme's. | No | Not set |
+| `SALDO_TEST_ACCENT` | With `SALDO_TEST_THEME`, uses this accent preset (`purple`, `orange`, ...) instead of Saldo's red. | No | Not set |
 | `SALDO_TEST_CLICK` | With `SALDO_TEST_THEME`, clicks the point `x,y` (from the window's top left), prints the selected section and quits. | No | Not set |
 
 > [!WARNING]
@@ -243,15 +243,16 @@ Claude after you update Saldo.
 ```text
 saldo/
 ├── Package.swift            Swift package definition
+├── Packages/SaldoUI/        The interface components, one file each, with a gallery app
 ├── Sources/Saldo/           The app
 │   ├── SaldoApp.swift       App entry, window and menu commands
-│   ├── DesignSystem.swift   Colours, type, spacing and shared components
 │   ├── LedgerStore*.swift   Data, encryption, backups and calculations
 │   ├── MCPServer.swift      Read-only server for Claude (`Saldo --mcp`)
 │   ├── *View.swift          One file per section (Dashboard, Ledger, Bills, ...)
 │   └── Resources/           In-app icon
 ├── CHANGELOG.md             What changed in each version
-├── docs/DESIGN.md           The design system: tokens, components and rules
+├── docs/DESIGN.md           The design system: tokens, layout and rules
+├── docs/COMPONENTS.md       Every interface component, with pictures
 ├── scripts/
 │   ├── build-app.sh         Builds, signs and installs Saldo.app
 │   ├── draw-icon.swift      Draws the app icon
@@ -267,6 +268,12 @@ The MCP server has a check that runs on sample data, never your own:
 ```bash
 swift build
 scripts/test-mcp.py
+```
+
+The arithmetic of amount fields has unit tests, in the `SaldoUI` package:
+
+```bash
+swift test --package-path Packages/SaldoUI
 ```
 
 Nothing else has automated tests yet. `Tests/LedgerTests` exists but the package does not
@@ -337,7 +344,8 @@ To make a release:
    git checkout -b my-change
    ```
 
-3. Make your change. For UI work, follow [docs/DESIGN.md](docs/DESIGN.md).
+3. Make your change. For UI work, follow [docs/DESIGN.md](docs/DESIGN.md) and use the
+   components in [docs/COMPONENTS.md](docs/COMPONENTS.md).
 4. Check that it builds and try it on sample data.
 
    ```bash

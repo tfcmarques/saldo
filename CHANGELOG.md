@@ -10,7 +10,20 @@ bumps the last one.
 ### Added
 
 - Settings, Accent: choose the accent colour from the same presets as accounts and
-  categories, or keep each theme's own.
+  categories, or keep Saldo's red.
+- Point anywhere on Balance history to read that day's balance.
+- Point at a slice or a row in Spending by category to see its share.
+- Deleting an entry shows Undo for a few seconds. ⌘Z still works.
+- Ledger search marks where each result matched.
+- Account cards on the Dashboard show how the balance moved.
+- Spending by day on the Dashboard, with the daily average and the biggest day.
+- Click a category, a day, a month in Cash flow or an account to open the entries behind it.
+- The Ledger shows money in and money out, and Clear removes every filter.
+- Accounts shows the total with its last 90 days, the split by type, and each account's and
+  debt's progress.
+- Bills: type "Internet 35" in the last row to add a bill.
+- New entry: your four usual categories are one click away, and a split can be shared between
+  any number of people.
 - Connect Claude to Saldo with a read-only MCP server (`Saldo --mcp`). It asks for Touch ID
   or your Mac password before sharing anything. See the README to set it up.
 - Split a bill: say how much of an expense others will pay back. Only your share counts as
@@ -20,17 +33,40 @@ bumps the last one.
 
 ### Changed
 
+- A new look across the app: ink, glass and one red, with large light figures. Controls and
+  the sidebar are Liquid Glass on macOS 26 and flat on earlier versions.
+- New segments for the time range, entry type, debt direction, theme and text size, and new
+  switches and checks.
+- New entry, transfers, debt payments, bills and Update value show the amount as one large
+  figure.
+- The Dashboard starts with net worth and its history in one card. Account types moved to
+  Accounts.
+- The Ledger's Income and Expense filters leave out value updates and transfers between your
+  accounts, like the Dashboard does. The waiting and scheduled card hides while you filter.
+- Expenses in Cash flow are black or white instead of red.
+- An active Ledger filter is filled in, so you can see what is narrowing the list.
+- Animations follow the Reduce Motion setting.
+- Dates in sheets open a month to click, and read "Today" or "Yesterday".
+- Delete all data: hold the button to go straight to Touch ID, or click it to be asked first.
+- The interface components are a separate package, `Packages/SaldoUI`, with its own gallery.
 - Saldo now builds against the macOS 27.2 SDK with Xcode 27.
 - Hints, empty states and other one-sentence captions no longer end with a period.
 - Settings starts on the page title's edge instead of sitting centred in the window.
 
+### Removed
+
+- The Ambient and Glass themes. A ledger that used Glass opens in Dark, and one that used
+  Ambient follows the system.
+
 ### Fixed
 
+- The net worth chart left out debts and money owed back, so it ended on a different number
+  than the net worth figure.
+- Pointing at a bar in Cash flow could name the wrong bar.
 - Entries dated the 1st were also counted in the previous month's cash flow on the Dashboard.
 - Sheets were short and scrolled when Saldo was built with Command Line Tools 27.2.
 - The Accounts header line no longer runs past the list on both sides.
 - Add bill sits at the same height as other pages' header buttons.
-- In Glass, the selected Settings row is as clear as the other selected rows.
 
 ## [1.1.0] - 2026-11-16
 

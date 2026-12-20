@@ -1,10 +1,12 @@
+import SaldoUI
 import SwiftUI
 
-/// Flat, full-height navigation column. Replaces the system's floating sidebar.
+/// Full-height navigation in a floating glass panel. Replaces the system's sidebar.
 struct Sidebar: View {
     let store: LedgerStore
     let appLock: AppLock
     @Environment(AppRouter.self) private var router
+    @Namespace private var highlight
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -15,8 +17,7 @@ struct Sidebar: View {
                     .foregroundStyle(DS.Palette.textPrimary)
             }
             .padding(.horizontal, DS.Space.m)
-            // Clears the window's traffic lights, which sit over this column.
-            .padding(.top, DS.Layout.chromeTop)
+            .padding(.top, DS.Space.m)
             .padding(.bottom, DS.Space.l)
 
             VStack(spacing: 2) {
@@ -32,7 +33,7 @@ struct Sidebar: View {
                 Button {
                     appLock.lock()
                 } label: {
-                    row(title: "Lock Saldo", symbol: "lock", isSelected: false)
+                    SidebarRow(title: "Lock Saldo", symbol: "lock", isSelected: false, highlight: highlight)
                 }
                 .buttonStyle(.plain)
                 .help("Lock Saldo (⌘L)")
@@ -44,7 +45,8 @@ struct Sidebar: View {
                 .padding(.vertical, DS.Space.s)
 
             HStack(spacing: DS.Space.xs) {
-                UserAvatar(name: store.settings.ownerName, size: 30)
+                Avatar(
+                    name: store.settings.ownerName, picture: MacUser.picture, size: 30, isOwner: true)
                 Text(store.settings.ownerName)
                     .font(DS.Typeface.caption.weight(.semibold))
                     .foregroundStyle(DS.Palette.textPrimary)
@@ -54,10 +56,14 @@ struct Sidebar: View {
             .padding(.horizontal, DS.Space.xs)
             .padding(.bottom, DS.Space.m)
         }
-        .padding(.horizontal, DS.Space.s)
-        .frame(width: 232)
+        .padding(.horizontal, DS.Space.xs)
+        .frame(width: 224)
         .frame(maxHeight: .infinity, alignment: .top)
-        .sidebarBackground()
+        .glassFill(DS.Palette.surfaceSubtle, radius: DS.Radius.card, interactive: false)
+        .padding([.horizontal, .bottom], DS.Space.xs)
+        // The window buttons sit above the panel. The brand lands on the page title's line.
+        .padding(.top, DS.Layout.chromeTop - DS.Space.s)
+        .animation(DS.Motion.flow, value: router.selection)
         .ignoresSafeArea()
     }
 
@@ -65,8 +71,9 @@ struct Sidebar: View {
         Button {
             router.selection = section
         } label: {
-            row(title: section.rawValue, symbol: section.symbol,
-                isSelected: router.selection == section)
+            SidebarRow(
+                title: section.rawValue, symbol: section.symbol,
+                isSelected: router.selection == section, highlight: highlight)
         }
         .buttonStyle(.plain)
         .help(shortcutHint(for: section))
@@ -78,16 +85,14 @@ struct Sidebar: View {
         guard let index = AppSection.main.firstIndex(of: section) else { return section.rawValue }
         return "\(section.rawValue) (⌘\(index + 1))"
     }
-
-    private func row(title: String, symbol: String, isSelected: Bool) -> some View {
-        SidebarRow(title: title, symbol: symbol, isSelected: isSelected)
-    }
 }
 
 private struct SidebarRow: View {
     let title: String
     let symbol: String
     let isSelected: Bool
+    /// Shared by every row, so the selected row's highlight slides from one to the next.
+    let highlight: Namespace.ID
     @State private var isHovered = false
 
     var body: some View {
@@ -95,6 +100,7 @@ private struct SidebarRow: View {
             Image(systemName: symbol)
                 .font(.system(size: 14, weight: .medium))
                 .frame(width: 20)
+                .foregroundStyle(isSelected ? DS.Palette.accent : DS.Palette.textSecondary)
             Text(title)
                 .font(DS.Typeface.bodyStrong)
             Spacer(minLength: 0)
@@ -102,31 +108,17 @@ private struct SidebarRow: View {
         .foregroundStyle(isSelected ? DS.Palette.textPrimary : DS.Palette.textSecondary)
         .padding(.horizontal, DS.Space.s)
         .padding(.vertical, DS.Space.xs)
-        .background(
-            background,
-            in: RoundedRectangle(cornerRadius: DS.Radius.control - 2, style: .continuous)
-        )
+        .background {
+            let shape = RoundedRectangle(cornerRadius: DS.Radius.control, style: .continuous)
+            if isSelected {
+                shape.fill(DS.Palette.textPrimary.opacity(0.1))
+                    .matchedGeometryEffect(id: "highlight", in: highlight)
+            } else {
+                shape.fill(DS.Palette.textPrimary.opacity(isHovered ? 0.05 : 0))
+            }
+        }
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
         .animation(DS.Motion.quick, value: isHovered)
-    }
-
-    private var background: Color {
-        // Glass darkens toward the bottom, so an opaque fill fades there; a light tint
-        // reads the same on every row.
-        if isSelected { return DS.isGlass ? DS.Palette.textPrimary.opacity(0.12) : DS.Palette.surfaceRaised }
-        return DS.Palette.textPrimary.opacity(isHovered ? 0.05 : 0)
-    }
-}
-
-extension View {
-    /// Flat column normally; a floating Liquid Glass panel in the Glass theme.
-    @ViewBuilder
-    fileprivate func sidebarBackground() -> some View {
-        if DS.isGlass, #available(macOS 26, *) {
-            glassEffect(.regular, in: .rect(cornerRadius: 22)).padding(DS.Space.xs)
-        } else {
-            background(DS.Palette.surfaceSubtle)
-        }
     }
 }

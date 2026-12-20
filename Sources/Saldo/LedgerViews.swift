@@ -1,3 +1,4 @@
+import SaldoUI
 import SwiftUI
 
 struct LedgerView: View {
@@ -9,10 +10,23 @@ struct LedgerView: View {
         case lastDay = "Today"
 
         var id: String { rawValue }
+
+        /// For the segments, where all five have to fit.
+        var shortLabel: String {
+            switch self {
+            case .all: "All time"
+            case .lastYear: "Year"
+            case .last30Days: "30 days"
+            case .last7Days: "7 days"
+            case .lastDay: "Today"
+            }
+        }
     }
 
     let store: LedgerStore
     @State private var dateScope: DateScope = .last30Days
+    /// Replaces the range while it is set.
+    @State private var period: LedgerFilter.Period?
     @State private var accountID: UUID?
     @State private var kind: EntryKind?
     @State private var categoryName: String?
@@ -23,6 +37,7 @@ struct LedgerView: View {
     @FocusState private var isSearchFocused: Bool
 
     private var dateRange: ClosedRange<Date>? {
+        if let period { return period.days }
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
         let start: Date?
@@ -51,10 +66,18 @@ struct LedgerView: View {
                 && !hidesSpareChangeLeg(entry, ids: spareChangeIDs)
                 && (range.map { $0.contains(entry.date) } ?? true)
                 && (accountID == nil || entry.accountID == accountID)
-                && (kind == nil || entry.kind == kind)
+                && matchesKind(entry)
                 && (categoryName == nil || entry.category == categoryName)
                 && matchesSearch(entry)
         }
+    }
+
+    /// Income and expenses as the Dashboard counts them, so a list adds up to the bar that opened
+    /// it: no value updates, and no transfers unless one account is in view.
+    private func matchesKind(_ entry: LedgerEntry) -> Bool {
+        guard let kind else { return true }
+        return entry.kind == kind && entry.source != .reconciliation
+            && (accountID != nil || !entry.isTransfer)
     }
 
     /// Spare change shows on its expense. The savings side shows only when that account is filtered.
@@ -99,11 +122,9 @@ struct LedgerView: View {
         let shown = filtered.filter { !store.isReceivingLeg($0, paired: paired) }
         Group {
             if store.entries.isEmpty {
-                ContentUnavailableView(
-                    "Add your first entry",
-                    systemImage: "list.bullet.rectangle",
-                    description: Text("Record an income or expense to start your ledger")
-                )
+                EmptyState(
+                    title: "Add your first entry", systemImage: "list.bullet.rectangle",
+                    message: "Record an income or expense to start your ledger")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack(spacing: 0) {
@@ -111,11 +132,16 @@ struct LedgerView: View {
                     if TestDataMode.isSnapshotting { Color.clear.frame(height: 1) }
                     List {
                         Section {
-                            filters(net: netTotal(of: filtered), count: shown.count)
+                            totals(of: filtered, count: shown.count)
+                                .listRowInsets(EdgeInsets())
+                                .listRowSeparator(.hidden)
+                            filters.listRowSeparator(.hidden)
                         }
 
-                        if !store.scheduledEntries.isEmpty
-                            || !store.waitingReimbursements().isEmpty
+                        // Out of the way while looking for something in particular.
+                        if !isFiltering, searchText.isEmpty,
+                            !store.scheduledEntries.isEmpty
+                                || !store.waitingReimbursements().isEmpty
                         {
                             Section {
                                 ScheduledPaymentsCard(store: store)
@@ -127,24 +153,9 @@ struct LedgerView: View {
                         let totals = categoryTotals(of: filtered)
                         if !totals.isEmpty {
                             Section {
-                                Button {
-                                    showsCategoryTotals.toggle()
-                                } label: {
-                                    HStack {
-                                        SectionLabel("Spending by category")
-                                        Spacer()
-                                        Image(
-                                            systemName: showsCategoryTotals
-                                                ? "chevron.up" : "chevron.down"
-                                        )
-                                        .font(DS.Typeface.caption.weight(.semibold))
-                                        .foregroundStyle(DS.Palette.textMuted)
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .help(
-                                    showsCategoryTotals
+                                FoldHeader(
+                                    title: "Spending by category", isOpen: $showsCategoryTotals,
+                                    help: showsCategoryTotals
                                         ? "Hide the totals per category"
                                         : "Show what these entries add up to per category")
                                 if showsCategoryTotals {
@@ -159,12 +170,11 @@ struct LedgerView: View {
                         }
 
                         if filtered.isEmpty {
-                            ContentUnavailableView(
-                                "No matching entries",
-                                systemImage: "line.3.horizontal.decrease.circle",
-                                description: Text(
-                                    "Change the filters or add an income or expense")
-                            )
+                            EmptyState(
+                                title: "No matching entries",
+                                systemImage: "line.3.horizontal.decrease",
+                                message: "Change the filters or add an income or expense")
+                                .listRowSeparator(.hidden)
                         } else {
                             ForEach(dayGroups(of: filtered), id: \.day) { group in
                                 let rows = group.entries.filter {
@@ -204,6 +214,7 @@ struct LedgerView: View {
                             }
                         }
                     }
+                    .environment(\.searchTerm, searchText)
                     // Lines the rows up with the page title. contentMargins has no effect on a macOS List.
                     .padding(.horizontal, DS.Space.m)
                 }
@@ -245,15 +256,13 @@ struct LedgerView: View {
                     .disabled(store.openAccounts.isEmpty)
                     .help("Record income or an expense (⌘N)")
             }
-            .pageHeaderBackground()
+            .pageBackground()
         }
         .onChange(of: router.searchRequest) { isSearchFocused = true }
         .onAppear {
-            // The Dashboard sends an account here; show everything it has.
-            guard let id = router.ledgerAccountID else { return }
-            accountID = id
-            dateScope = .all
-            router.ledgerAccountID = nil
+            guard let filter = router.ledgerFilter else { return }
+            apply(filter)
+            router.ledgerFilter = nil
         }
     }
 
@@ -270,53 +279,89 @@ struct LedgerView: View {
         return groups
     }
 
-    private func filters(net: Double, count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: DS.Space.xxs) {
-                MoneyText(
-                    amount: net, currencyCode: store.settings.currencyCode,
-                    font: DS.Typeface.figure, signed: true)
-                Text("Net across \(count == 1 ? "1 entry" : "\(count) entries")")
-                    .font(DS.Typeface.caption)
-                    .foregroundStyle(DS.Palette.textSecondary)
+    /// What the rows below add up to.
+    private func totals(of entries: [LedgerEntry], count: Int) -> some View {
+        let code = store.settings.currencyCode
+        // A transfer with both of its sides in view only moves money around.
+        let sides = Dictionary(grouping: entries.compactMap(\.transferID)) { $0 }
+        let amounts = entries.filter { $0.transferID.map { sides[$0]?.count != 2 } ?? true }
+            .map { store.toBase(store.signedAmount($0), accountID: $0.accountID) }
+        return HStack(alignment: .top, spacing: DS.Space.m) {
+            KeyFigure("Net", amount: netTotal(of: entries), currencyCode: code, signed: true) {
+                Text("Across \(count == 1 ? "1 entry" : "\(count) entries")")
             }
-            HStack(spacing: DS.Space.xs) {
-                PillPicker(
-                    title: "Range", selection: $dateScope,
-                    options: DateScope.allCases.map { PillOption(value: $0, label: $0.rawValue) },
-                    help: "Show entries from this period")
-                PillPicker(
-                    title: "Account", selection: $accountID,
-                    allOption: PillOption(value: nil, label: "All accounts"),
-                    options: store.accounts.map {
-                        PillOption(
-                            value: Optional($0.id),
-                            label: $0.isClosed ? "\($0.name) (closed)" : $0.name,
-                            systemImage: $0.icon.rawValue)
-                    },
-                    help: "Show entries from one account")
-                PillPicker(
-                    title: "Type", selection: $kind,
-                    allOption: PillOption(value: nil, label: "All activity"),
-                    options: EntryKind.allCases.map {
-                        PillOption(
-                            value: Optional($0), label: $0.rawValue,
-                            systemImage: $0 == .income ? "arrow.down.left" : "arrow.up.right")
-                    },
-                    help: "Show only income or only expenses")
-                PillPicker(
-                    title: "Category", selection: $categoryName,
-                    allOption: PillOption(value: nil, label: "All categories"),
-                    options: store.categories.map {
-                        PillOption(
-                            value: Optional($0.name), label: $0.name,
-                            systemImage: $0.icon.rawValue)
-                    },
-                    help: "Show entries in one category")
-                Spacer(minLength: 0)
+            Divider()
+            KeyFigure(
+                "Money in", amount: amounts.filter { $0 > 0 }.reduce(0, +), currencyCode: code
+            ) { Text("Income and gains") }
+            Divider()
+            KeyFigure(
+                "Money out", amount: amounts.filter { $0 < 0 }.reduce(0, -), currencyCode: code
+            ) { Text("Expenses and losses") }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .surface(padding: DS.Space.l - 4)
+    }
+
+    private var isFiltering: Bool {
+        period != nil || accountID != nil || kind != nil || categoryName != nil
+    }
+
+    private var filters: some View {
+        FlowLayout {
+            if let period {
+                Button(period.title, systemImage: "xmark") { self.period = nil }
+                    .buttonStyle(.pill(.primary, compact: true))
+                    .help("Stop showing only \(period.title)")
+            } else {
+                SegmentedPicker(
+                    "Range", selection: $dateScope,
+                    options: DateScope.allCases.reversed().map {
+                        PillOption(value: $0, label: $0.shortLabel)
+                    }
+                )
+                .help("Show entries from this period")
+            }
+            SegmentedPicker(
+                "Type", selection: $kind,
+                options: [PillOption(value: nil, label: "Everything")]
+                    + EntryKind.allCases.map { PillOption(value: Optional($0), label: $0.rawValue) }
+            )
+            .help("Show only income or only expenses")
+            PillPicker(
+                title: "Account", selection: $accountID,
+                allOption: PillOption(value: nil, label: "All accounts"),
+                options: store.accounts.map {
+                    PillOption(
+                        value: Optional($0.id),
+                        label: $0.isClosed ? "\($0.name) (closed)" : $0.name,
+                        systemImage: $0.icon.rawValue)
+                },
+                help: "Show entries from one account")
+            PillPicker(
+                title: "Category", selection: $categoryName,
+                allOption: PillOption(value: nil, label: "All categories"),
+                options: store.categories.map {
+                    PillOption(
+                        value: Optional($0.name), label: $0.name, systemImage: $0.icon.rawValue)
+                },
+                help: "Show entries in one category")
+            if isFiltering {
+                Button("Clear") { apply(LedgerFilter()) }
+                    .buttonStyle(.pill(.tertiary, compact: true))
+                    .help("Show every entry again")
             }
         }
         .padding(.vertical, DS.Space.xs)
+    }
+
+    /// Shows exactly what the filter names, and everything else unfiltered.
+    private func apply(_ filter: LedgerFilter) {
+        accountID = filter.accountID
+        kind = filter.kind
+        categoryName = filter.category
+        period = filter.period
+        if filter.period == nil { dateScope = filter == LedgerFilter() ? .last30Days : .all }
     }
 
     private func accountName(for entry: LedgerEntry) -> String {
@@ -374,7 +419,7 @@ private struct CategoryRow: View {
 
     var body: some View {
         HStack(spacing: DS.Space.s) {
-            IconBubble(systemName: total.icon.rawValue, tint: total.color.color, size: 28)
+            IconTile(systemName: total.icon.rawValue, tint: total.color.color, size: 28)
             Text(total.name)
                 .font(DS.Typeface.bodyStrong)
                 .frame(minWidth: 110, alignment: .leading)
@@ -512,16 +557,54 @@ struct AccountsView: View {
 
     @State private var showsClosedAccounts = false
 
-    private func openAccountsHeader(_ title: String) -> some View {
-        HStack {
-            SectionLabel(title)
-            Spacer()
-            MoneyText(
-                amount: store.openAccounts.reduce(0) { $0 + store.baseBalance(for: $1) },
-                currencyCode: store.settings.currencyCode, font: DS.Typeface.caption)
+    /// Everything in open accounts, and what kinds of account it sits in.
+    private var summary: some View {
+        let code = store.settings.currencyCode
+        let count = store.openAccounts.count
+        let parts = AccountType.allCases.compactMap { type -> BreakdownRing.Part? in
+            let total = store.openAccounts.filter { $0.type == type }
+                .reduce(0) { $0 + store.baseBalance(for: $1) }
+            // A ring has no room for less than nothing.
+            return total > 0 ? .init(title: type.rawValue, amount: total, color: type.chartColor) : nil
         }
-        .textCase(.none)
-        .help("Total of your open accounts in \(store.settings.currencyCode)")
+        let figure = KeyFigure(
+            "In open accounts",
+            amount: store.openAccounts.reduce(0) { $0 + store.baseBalance(for: $1) },
+            currencyCode: code
+        ) {
+            Text(count == 1 ? "1 account" : "\(count) accounts")
+            if !closedAccounts.isEmpty { Text("\(closedAccounts.count) closed") }
+        }
+        .fixedSize()
+        let line = Sparkline(
+            points: store.balanceHistory(of: store.openAccounts, since: sparklineStart)
+                .map { CGPoint(x: $0.date.timeIntervalSince1970, y: $0.balance) }
+        )
+        .frame(minWidth: 80, idealWidth: 160, maxWidth: .infinity)
+        .frame(height: 72)
+        .help("The last 90 days")
+        return ViewThatFits(in: .horizontal) {
+            if parts.count > 1 {
+                HStack(spacing: DS.Space.xl) {
+                    figure
+                    line
+                    BreakdownRing(parts: parts, totalTitle: "total") {
+                        $0.formatted(.currency(code: code).precision(.fractionLength(0)))
+                    }
+                    .frame(width: 360)
+                }
+            }
+            // No room for the ring in a narrow window.
+            HStack(spacing: DS.Space.xl) {
+                figure
+                line
+            }
+        }
+        .surface()
+    }
+
+    private var sparklineStart: Date {
+        Calendar.current.date(byAdding: .day, value: -90, to: store.startOfDay(.now)) ?? .now
     }
 
     private var deletionMessage: String {
@@ -534,20 +617,21 @@ struct AccountsView: View {
     var body: some View {
         Group {
             if store.accounts.isEmpty {
-                ContentUnavailableView(
-                    "No accounts yet",
-                    systemImage: "building.columns",
-                    description: Text(
-                        "Add a bank, cash, savings, or investment account")
-                )
+                EmptyState(
+                    title: "No accounts yet", systemImage: "building.columns",
+                    message: "Add a bank, cash, savings, or investment account")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List {
                     if !store.openAccounts.isEmpty {
                         Section {
-                            // A row, not a section header: a List draws its first header's
-                            // line past the rows on both sides.
-                            openAccountsHeader(closedAccounts.isEmpty ? "Accounts" : "Open")
+                            // Rows, not a section header: a List draws its first header's line
+                            // past the rows on both sides.
+                            summary
+                                .listRowInsets(EdgeInsets())
+                                .listRowSeparator(.hidden)
+                            SectionLabel(closedAccounts.isEmpty ? "Accounts" : "Open")
+                                .padding(.top, DS.Space.m)
                             openAccountRows
                         }
                     }
@@ -559,20 +643,12 @@ struct AccountsView: View {
                         Section {
                             if showsClosedAccounts { closedAccountRows }
                         } header: {
-                            Button {
-                                withAnimation { showsClosedAccounts.toggle() }
-                            } label: {
-                                HStack(spacing: DS.Space.xs) {
-                                    Image(systemName: "chevron.right")
-                                        .rotationEffect(.degrees(showsClosedAccounts ? 90 : 0))
-                                    Text("Closed (\(closedAccounts.count))")
-                                    Spacer()
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityValue(showsClosedAccounts ? "Expanded" : "Collapsed")
-                            .help(showsClosedAccounts ? "Hide closed accounts" : "Show closed accounts")
+                            FoldHeader(
+                                title: "Closed (\(closedAccounts.count))",
+                                isOpen: $showsClosedAccounts,
+                                help: showsClosedAccounts
+                                    ? "Hide closed accounts" : "Show closed accounts")
+                                .textCase(.none)
                         }
                     }
                 }
@@ -597,7 +673,7 @@ struct AccountsView: View {
                     .buttonStyle(.pill(.primary))
                     .help("Add a bank, cash, savings, or investment account")
             }
-                .pageHeaderBackground()
+                .pageBackground()
         }
         .confirmationDialog(
             debtPendingDeletion.map { "Delete \($0.name)?" } ?? "Delete this debt?",
@@ -703,7 +779,7 @@ struct AccountsView: View {
                     .foregroundStyle(DS.Palette.textMuted)
                     .help("Drag to reorder")
             }
-            IconBubble(systemName: account.icon.rawValue, tint: account.color.color)
+            IconTile(systemName: account.icon.rawValue, tint: account.color.color)
             VStack(alignment: .leading, spacing: 2) {
                 Text(account.name)
                     .font(DS.Typeface.bodyStrong)
@@ -711,9 +787,18 @@ struct AccountsView: View {
                 DetailLine(accountDetails(account))
             }
             Spacer()
+            Sparkline(
+                points: store.balanceHistory(of: account, since: sparklineStart)
+                    .map { CGPoint(x: $0.date.timeIntervalSince1970, y: $0.balance) },
+                tint: account.color.color
+            )
+            .frame(width: 120, height: 22)
+            .help("The last 90 days")
             MoneyText(
                 amount: store.balance(for: account),
-                currencyCode: store.currencyCode(for: account))
+                currencyCode: store.currencyCode(for: account)
+            )
+            .frame(minWidth: 110, alignment: .trailing)
             Button {
                 router.sheet = .reconcileAccount(account)
             } label: {
@@ -730,7 +815,15 @@ struct AccountsView: View {
             .help("Edit \(account.name)")
         }
         .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .onTapGesture { router.openLedger(LedgerFilter(accountID: account.id)) }
+        .accessibilityAction(named: "Show in the Ledger") {
+            router.openLedger(LedgerFilter(accountID: account.id))
+        }
         .contextMenu {
+            Button("Show in the Ledger", systemImage: "list.bullet.rectangle") {
+                router.openLedger(LedgerFilter(accountID: account.id))
+            }
             Button("Update value", systemImage: "plusminus") {
                 router.sheet = .reconcileAccount(account)
             }
@@ -772,6 +865,8 @@ struct AddEntrySheet: View {
     @State private var isSplit: Bool
     @State private var splitAmount: Double
     @State private var isSplitValid = true
+    /// How many share the bill. Changing it shares the amount evenly.
+    @State private var people = 2
 
     /// Picker value that opens the New category sheet instead of selecting a category.
     private static let newCategoryTag = "\u{0}new"
@@ -811,16 +906,36 @@ struct AddEntrySheet: View {
         entry.map { store.reimbursement(for: $0) != nil } ?? false
     }
 
+    private func isEven(_ split: Double, of amount: Double) -> Bool {
+        abs(split - others(of: amount, people: people)) < 0.005
+    }
+
     private var splitIsReady: Bool {
         kind != .expense || !isSplit || (isSplitValid && splitAmount > 0 && splitAmount <= amount)
     }
 
-    private func half(of amount: Double) -> Double {
-        AmountExpression.rounded(amount / 2, fractionDigits: 2)
+    /// What everyone but you pays when the amount is shared evenly.
+    private func others(of amount: Double, people: Int) -> Double {
+        let share = AmountExpression.rounded(amount / Double(people), fractionDigits: 2)
+        return AmountExpression.rounded(amount - share, fractionDigits: 2)
     }
 
     private var amountCurrency: String {
         accountID.map(store.currencyCode(forAccountID:)) ?? store.settings.currencyCode
+    }
+
+    /// The four categories used most for this kind of entry, one click away.
+    private var usualCategories: [String] {
+        var counts: [String: Int] = [:]
+        for entry in store.entries
+        where entry.kind == kind && !entry.isTransfer && entry.source == .manual
+            && entry.debtID == nil && entry.reimbursesID == nil {
+            counts[entry.category, default: 0] += 1
+        }
+        let known = Set(store.categories.map(\.name))
+        return counts.filter { known.contains($0.key) }
+            .sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }
+            .prefix(4).map(\.key)
     }
 
     private var savingsAccounts: [Account] {
@@ -851,14 +966,15 @@ struct AddEntrySheet: View {
 
     var body: some View {
         Form {
-            Picker("Type", selection: $kind) {
-                ForEach(EntryKind.allCases) { Text($0.rawValue).tag($0) }
+            FormRow("Type") {
+                SegmentedPicker(
+                    "Type", selection: $kind,
+                    options: EntryKind.allCases.map { PillOption(value: $0, label: $0.rawValue) })
             }
-            .pickerStyle(.segmented)
             .disabled(isReimbursed || entry?.reimbursesID != nil)
             AmountField(
                 "Amount (\(amountCurrency))", value: $amount, currencyCode: amountCurrency,
-                isValid: $isAmountValid, focusesOnAppear: true
+                isValid: $isAmountValid, focusesOnAppear: true, isProminent: true
             )
             .id(formRound)
             Picker("Account", selection: $accountID) {
@@ -876,14 +992,25 @@ struct AddEntrySheet: View {
                 Divider()
                 Label("New category\u{2026}", systemImage: "plus").tag(Self.newCategoryTag)
             }
+            if usualCategories.count > 1 {
+                ChipGroup(
+                    chips: usualCategories.map { .init(value: $0, title: $0) },
+                    selection: Binding(
+                        get: { [category] },
+                        set: { if let name = $0.first { category = name } }),
+                    allowsSeveral: false
+                )
+                .help("The categories you use most")
+            }
             TextField("Description", text: $note, prompt: Text("Optional"))
             if showsSpareChange {
                 spareChangeSection
                 if entry?.debtID == nil { splitSection }
             }
-            DatePicker("Date", selection: $date, displayedComponents: .date)
+            FormRow("Date") { DayPicker(title: "Date", date: $date) }
             if schedulesPayment {
                 Toggle("Count in available cash", isOn: $countsInAvailable)
+                    .toggleStyle(.ink)
                 Text(
                     countsInAvailable
                         ? "Scheduled for \(store.formattedDate(date)). This amount is set aside now and posts on that date."
@@ -957,11 +1084,14 @@ struct AddEntrySheet: View {
         .onChange(of: accountID) { _, _ in alignSpareChangeAccount() }
         .onChange(of: amount) { old, new in
             // The split stays even until another amount is typed.
-            if !isReimbursed, splitAmount == half(of: old) { splitAmount = half(of: new) }
+            if !isReimbursed, isEven(splitAmount, of: old) {
+                splitAmount = others(of: new, people: people)
+            }
         }
         .onChange(of: isSplit) {
-            if isSplit, splitAmount == 0 { splitAmount = half(of: amount) }
+            if isSplit, splitAmount == 0 { splitAmount = others(of: amount, people: people) }
         }
+        .onChange(of: people) { splitAmount = others(of: amount, people: people) }
         .onChange(of: kind) { oldKind, _ in
             if kind != .expense { spareChangeEnabled = false }
             if entry == nil, category.isEmpty || category == lastUsedCategory(for: oldKind) {
@@ -1005,6 +1135,7 @@ struct AddEntrySheet: View {
         note = ""
         isSplit = false
         splitAmount = 0
+        people = 2
         formRound += 1
     }
 
@@ -1049,6 +1180,7 @@ struct AddEntrySheet: View {
     private var spareChangeSection: some View {
         Section {
             Toggle("Spare change", isOn: $spareChangeEnabled)
+                .toggleStyle(.ink)
                 .disabled(savingsAccounts.isEmpty)
             if spareChangeEnabled, spareChange > 0 {
                 Picker("Save into", selection: $spareChangeAccountID) {
@@ -1069,8 +1201,14 @@ struct AddEntrySheet: View {
     private var splitSection: some View {
         Section {
             Toggle("Split this bill", isOn: $isSplit)
+                .toggleStyle(.ink)
                 .disabled(isReimbursed)
             if isSplit {
+                if !isReimbursed {
+                    FormRow("People, you included") {
+                        NumberScrubber(title: "People", value: $people, range: 2...20)
+                    }
+                }
                 AmountField(
                     "To be reimbursed (\(amountCurrency))", value: $splitAmount,
                     currencyCode: amountCurrency, isValid: $isSplitValid
@@ -1181,10 +1319,12 @@ struct AccountSheet: View {
             }
             Section("Options") {
                 Toggle("Count in net worth", isOn: $countsInNetWorth)
+                    .toggleStyle(.ink)
                 Text("Turn this off for money set aside, such as tax savings")
                     .formHint()
                 if account != nil {
                     Toggle("Closed", isOn: $isClosed)
+                        .toggleStyle(.ink)
                     Text("A closed account leaves pickers and charts. Its entries and balance stay.")
                         .formHint()
                 }
@@ -1296,7 +1436,8 @@ struct ReconcileAccountSheet: View {
             }
             AmountField(
                 "Current value (\(currencyCode))", value: $statedValue,
-                currencyCode: currencyCode, isValid: $isValueValid
+                currencyCode: currencyCode, isValid: $isValueValid, focusesOnAppear: true,
+                isProminent: true
             )
             .id(accountID)
             if selectedAccount != nil, abs(adjustment) >= 0.01 {
@@ -1307,7 +1448,7 @@ struct ReconcileAccountSheet: View {
             Text(adjustmentSummary)
                 .formHint()
             TextField("Description", text: $note, prompt: Text("Optional"))
-            DatePicker("Date", selection: $date, displayedComponents: .date)
+            FormRow("Date") { DayPicker(title: "Date", date: $date) }
         }
         .formStyle(.grouped)
         .pageList()

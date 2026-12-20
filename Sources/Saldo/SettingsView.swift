@@ -1,4 +1,5 @@
 import AppKit
+import SaldoUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -102,30 +103,28 @@ struct SettingsView: View {
                         Text("\(format.title) (\(format.rawValue))").tag(format)
                     }
                 }
-                Picker(
-                    "Theme",
-                    selection: Binding(
-                        get: { store.settings.theme },
-                        set: { store.updateTheme($0) }
-                    )
-                ) {
-                    ForEach(AppTheme.allCases.filter { $0 != .glass || DS.supportsGlass }) { theme in
-                        Text(theme.rawValue).tag(theme)
-                    }
+                FormRow("Theme") {
+                    SegmentedPicker(
+                        "Theme",
+                        selection: Binding(
+                            get: { store.settings.theme },
+                            set: { store.updateTheme($0) }
+                        ),
+                        options: AppTheme.allCases.map { PillOption(value: $0, label: $0.rawValue) })
                 }
                 AccentColorPicker(selection: store.settings.accentColor) {
                     store.updateAccentColor($0)
                 }
-                Picker(
-                    "Text size",
-                    selection: Binding(
-                        get: { store.settings.fontSize },
-                        set: { store.updateFontSize($0) }
-                    )
-                ) {
-                    ForEach(AppFontSize.allCases) { fontSize in
-                        Text(fontSize.rawValue).tag(fontSize)
-                    }
+                FormRow("Text size") {
+                    SegmentedPicker(
+                        "Text size",
+                        selection: Binding(
+                            get: { store.settings.fontSize },
+                            set: { store.updateFontSize($0) }
+                        ),
+                        options: AppFontSize.allCases.map {
+                            PillOption(value: $0, label: $0.rawValue)
+                        })
                 }
             }
 
@@ -160,16 +159,16 @@ struct SettingsView: View {
             }
 
             Section("Security") {
-                Picker(
-                    "Lock after inactivity",
-                    selection: Binding(
-                        get: { store.settings.autoLockMinutes },
-                        set: { store.updateAutoLockMinutes($0) }
-                    )
-                ) {
-                    ForEach(lockOptions, id: \.self) { minutes in
-                        Text(minutes == 0 ? "Never" : "\(minutes) min").tag(minutes)
-                    }
+                FormRow("Lock after inactivity") {
+                    SegmentedPicker(
+                        "Lock after inactivity",
+                        selection: Binding(
+                            get: { store.settings.autoLockMinutes },
+                            set: { store.updateAutoLockMinutes($0) }
+                        ),
+                        options: lockOptions.map {
+                            PillOption(value: $0, label: $0 == 0 ? "Never" : "\($0) min")
+                        })
                 }
                 Text("You can also lock at any time with \u{2318}L.")
                     .formHint()
@@ -228,15 +227,15 @@ struct SettingsView: View {
 
             Section("Delete data") {
                 Text(
-                    "Permanently delete all accounts, entries, categories, bills, settings, and automatic backups from this Mac."
+                    "Permanently delete all accounts, entries, categories, bills, settings, and automatic backups from this Mac. Saldo asks for Touch ID before it deletes anything."
                 )
                 .formHint()
-                Button("Delete all data", systemImage: "trash", role: .destructive) {
-                    isShowingResetConfirmation = true
-                }
-                .buttonStyle(.pill(.destructive, compact: true))
+                HoldButton(
+                    title: "Hold to delete all data", systemImage: "trash",
+                    onClick: { isShowingResetConfirmation = true }, onHold: confirmReset
+                )
                 .disabled(isResetAuthenticating)
-                .help("Erase everything Saldo stores on this Mac")
+                .help("Erase everything Saldo stores on this Mac. Touch ID confirms it.")
                 if isResetAuthenticating {
                     HStack(spacing: 8) {
                         ProgressView()
@@ -256,7 +255,7 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .safeAreaInset(edge: .top, spacing: 0) {
             PageHeader(title: "Settings")
-                .pageHeaderBackground()
+                .pageBackground()
         }
         .sheet(
             isPresented: Binding(
@@ -515,7 +514,7 @@ struct CategoriesSheet: View {
             ForEach(store.categories) { category in
                 let count = entryCount(category)
                 HStack(spacing: DS.Space.s) {
-                    IconBubble(systemName: category.icon.rawValue, tint: category.color.color)
+                    IconTile(systemName: category.icon.rawValue, tint: category.color.color)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(category.name)
                             .font(DS.Typeface.bodyStrong)

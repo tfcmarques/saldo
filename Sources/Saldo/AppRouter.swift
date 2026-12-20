@@ -1,4 +1,5 @@
 import Observation
+import SaldoUI
 import SwiftUI
 
 enum AppSection: String, CaseIterable, Identifiable {
@@ -39,7 +40,7 @@ enum AppSheet: Identifiable {
     case payDebt(Debt)
     case debtDetail(UUID)
     case categories
-    case newBill
+    case newBill(name: String = "")
     case editBill(Bill)
 
     var id: String {
@@ -58,7 +59,7 @@ enum AppSheet: Identifiable {
         case .payDebt(let debt): "payDebt-\(debt.id)"
         case .debtDetail(let id): "debtDetail-\(id)"
         case .categories: "categories"
-        case .newBill: "newBill"
+        case .newBill(let name): "newBill-\(name)"
         case .editBill(let bill): "editBill-\(bill.id)"
         }
     }
@@ -71,8 +72,37 @@ final class AppRouter {
     var sheet: AppSheet?
     /// Bumped by ⌘F; the ledger focuses its search field when it changes.
     var searchRequest = 0
-    /// Set before switching to the Ledger to open it filtered to one account.
-    var ledgerAccountID: UUID?
+    /// What the Ledger should show when it opens next. It takes this and clears it.
+    var ledgerFilter: LedgerFilter?
+
+    /// Opens the Ledger on the entries behind a figure, a chart or a card.
+    func openLedger(_ filter: LedgerFilter) {
+        ledgerFilter = filter
+        selection = .ledger
+    }
+}
+
+struct LedgerFilter: Equatable {
+    /// Days that none of the Ledger's own ranges covers, like one month or one day.
+    struct Period: Equatable {
+        let title: String
+        let days: ClosedRange<Date>
+
+        static func day(_ date: Date) -> Period { Period(title: dayTitle(date), days: date...date) }
+
+        static func month(of date: Date) -> Period {
+            let calendar = Calendar.current
+            let start = calendar.dateInterval(of: .month, for: date)?.start ?? date
+            let end = calendar.date(byAdding: DateComponents(month: 1, day: -1), to: start) ?? date
+            return Period(title: date.formatted(.dateTime.month(.wide).year()), days: start...end)
+        }
+    }
+
+    var accountID: UUID?
+    var kind: EntryKind?
+    var category: String?
+    /// Nil shows everything there is.
+    var period: Period?
 }
 
 let supportedCurrencies = [
