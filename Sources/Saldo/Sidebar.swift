@@ -17,9 +17,10 @@ struct Sidebar: View {
                 .accessibilityLabel(SaldoBrand.name)
 
             ForEach(AppSection.main) { item($0) }
+            // Ink, not the border colour, which disappears on glass in the dark.
             Rectangle()
-                .fill(DS.Palette.border)
-                .frame(width: 32, height: 1)
+                .fill(DS.Palette.textPrimary.opacity(0.15))
+                .frame(width: 40, height: 1)
                 .padding(.vertical, DS.Space.xxs)
             item(.settings)
 

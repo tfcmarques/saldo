@@ -23,7 +23,8 @@ bumps the last one.
   category is a ring, and clicking a category lists only its entries.
 - Accounts shows the total, how it moved in the last 30 days, the largest account and the
   split by type, and each account's and debt's progress.
-- Bills: type "Internet 35" in the last row to add a bill.
+- Bills: type "Internet 35" in the last row to add a bill. Ticks no longer clear on the 1st:
+  they stay until you press Start a new month. Ticks from this month carry over.
 - New entry: your four usual categories are one click away, and a split can be shared between
   any number of people.
 - Connect Claude to Saldo with a read-only MCP server (`Saldo --mcp`). It asks for Touch ID
@@ -48,7 +49,8 @@ bumps the last one.
 - The Dashboard always opens on net worth, drawn in the accent colour, with the time range
   in a menu beside it. Its lines
   have a soft fill under them, and the legend shows each account's amount.
-- Spending by day and the bar under Left this month use the accent colour.
+- Spending by day, cash flow expenses, the Dashboard's spending ring, bill ticks and the bars
+  under Left this month and on Bills use the accent colour.
 - Chart tooltips have a solid background, so they read over anything.
 - The Dashboard starts with net worth and its history in one card. Account types moved to
   Accounts.

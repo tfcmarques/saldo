@@ -2,14 +2,17 @@ import Foundation
 import SQLite3
 
 extension LedgerStore {
-    /// Local calendar month, so a tick from last month is due again on the 1st.
+    /// What a ticked bill stores. A tick stays until the person starts a new month.
+    static let billTicked = "ticked"
+
+    /// Local calendar month, as `yyyy-MM`.
     static func billMonthKey(for date: Date = .now, calendar: Calendar = .current) -> String {
         let parts = calendar.dateComponents([.year, .month], from: date)
         return String(format: "%04d-%02d", parts.year ?? 0, parts.month ?? 0)
     }
 
-    func isBillStillDue(_ bill: Bill, on date: Date = .now) -> Bool {
-        bill.clearedMonth != Self.billMonthKey(for: date)
+    func isBillStillDue(_ bill: Bill) -> Bool {
+        bill.clearedMonth.isEmpty
     }
 
     var billsStillDue: [Bill] {
@@ -68,12 +71,18 @@ extension LedgerStore {
 
     /// Ticked means paid or skipped for this month. Unticked means it still reduces what's left.
     func setBillHandled(_ bill: Bill, _ handled: Bool) {
-        let month = handled ? Self.billMonthKey() : ""
-        guard bill.clearedMonth != month else { return }
+        let value = handled ? Self.billTicked : ""
+        guard bill.clearedMonth != value else { return }
         execute(
             "UPDATE bills SET cleared_month = ? WHERE id = ?",
-            bindings: [.text(month), .text(bill.id.uuidString)]
+            bindings: [.text(value), .text(bill.id.uuidString)]
         )
+        reload()
+    }
+
+    /// Unticks every bill, so they are all still to pay again.
+    func startNewBillMonth() {
+        execute("UPDATE bills SET cleared_month = ''")
         reload()
     }
 

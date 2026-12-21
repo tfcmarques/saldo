@@ -7,6 +7,7 @@ struct BillsView: View {
     let store: LedgerStore
     @Environment(AppRouter.self) private var router
     @State private var billPendingDeletion: Bill?
+    @State private var isStartingNewMonth = false
     @Namespace private var rows
 
     private var stillDue: [Bill] { store.bills.filter { store.isBillStillDue($0) } }
@@ -41,10 +42,10 @@ struct BillsView: View {
                                 .padding(.vertical, DS.Space.xxs)
                         }
                         if !handled.isEmpty {
-                            group("Paid or skipped this month", bills: handled) {}
+                            group("Paid or skipped", bills: handled) {}
                         }
                         Text(
-                            "Ticks clear on the 1st of each month. Bills are estimates for this page only, so your accounts and ledger stay as they are."
+                            "Ticks stay until you start a new month. Bills are estimates for this page only, so your accounts and ledger stay as they are."
                         )
                         .font(DS.Typeface.caption)
                         .foregroundStyle(DS.Palette.textMuted)
@@ -58,11 +59,27 @@ struct BillsView: View {
         .navigationTitle("Bills")
         .safeAreaInset(edge: .top, spacing: 0) {
             PageHeader(title: "Bills", subtitle: "What repeats every month") {
+                if !handled.isEmpty {
+                    Button("Start a new month", systemImage: "arrow.counterclockwise") {
+                        isStartingNewMonth = true
+                    }
+                    .buttonStyle(.pill(.secondary))
+                    .help("Untick every bill, so they are all still to pay")
+                }
                 Button("Add bill", systemImage: "plus") { router.sheet = .newBill() }
                     .buttonStyle(.pill(.primary))
                     .help("Add a monthly bill")
             }
             .pageBackground()
+        }
+        .confirmationDialog(
+            "Start a new month?", isPresented: $isStartingNewMonth, titleVisibility: .visible
+        ) {
+            Button("Untick every bill") {
+                withAnimation(DS.Motion.flow) { store.startNewBillMonth() }
+            }
+        } message: {
+            Text("All \(store.bills.count) bills go back to Still to pay.")
         }
         .confirmationDialog(
             billPendingDeletion.map { "Delete \($0.name)?" } ?? "Delete this bill?",
@@ -117,7 +134,7 @@ struct BillsView: View {
                     .monospacedDigit()
                     .foregroundStyle(DS.Palette.textMuted)
                 }
-                ProgressBar(value: paidAmount, total: monthlyTotal)
+                ProgressBar(value: paidAmount, total: monthlyTotal, tint: DS.Palette.accent)
             }
         }
         .surface()
@@ -178,7 +195,7 @@ private struct BillRow: View {
                 withAnimation(DS.Motion.flow) { store.setBillHandled(bill, !handled) }
             } label: {
                 HStack(spacing: DS.Space.s) {
-                    CheckMark(isOn: handled)
+                    CheckMark(isOn: handled, tint: DS.Palette.accent)
                         .frame(width: 36, height: 36)
                     Text(bill.name)
                         .font(DS.Typeface.bodyStrong)

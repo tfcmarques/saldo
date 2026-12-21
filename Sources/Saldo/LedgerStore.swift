@@ -713,6 +713,12 @@ final class LedgerStore {
         execute(
             "CREATE TABLE IF NOT EXISTS bills (id TEXT PRIMARY KEY, name TEXT NOT NULL, amount REAL NOT NULL, cleared_month TEXT NOT NULL DEFAULT '', created_at REAL NOT NULL)"
         )
+        // Ticks used to name their month and clear on the 1st; now they stay until cleared by hand.
+        // This month's carry over, older ones were already due again. A no-op once converted.
+        execute(
+            "UPDATE bills SET cleared_month = CASE WHEN cleared_month = ? THEN ? ELSE '' END WHERE cleared_month NOT IN ('', ?)",
+            bindings: [.text(Self.billMonthKey()), .text(Self.billTicked), .text(Self.billTicked)]
+        )
         execute(
             "INSERT OR IGNORE INTO categories (name, icon, color) SELECT DISTINCT category, 'tag.fill', 'blue' FROM entries WHERE trim(category) <> ''"
         )

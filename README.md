@@ -151,7 +151,7 @@ only work in **debug** builds; release builds ignore them.
 4. **Track debts.** On Accounts, click **Add debt**. Click a debt to see what is left and to
    record payments.
 5. **Plan the month.** On Bills, list what you pay every month. Tick each bill once it is
-   paid or skipped to see what is left. Ticks clear on the 1st.
+   paid or skipped to see what is left. Ticks stay until you start a new month.
 6. **Back up.** In Settings (⌘,) you can export a CSV, save an encrypted backup or restore
    one. A backup only opens in Saldo on the same Mac.
 

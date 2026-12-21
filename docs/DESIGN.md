@@ -227,11 +227,11 @@ when it makes something easier to understand or quicker to do.
   that use them, in a sheet listing each category with its entry count. Not in Settings.
 - **Bills page.** A monthly checklist, not ledger entries. A summary surface shows
   Available cash, Still to pay and Left this month, with a progress bar of bills handled.
-  Bills are split into "Still to pay" and "Paid or skipped this month"; clicking a row
-  ticks it and it travels to the other group. Ticks clear on the 1st. The last row adds a bill:
-  "Internet 35" is enough.
-- **Left edge.** Every page's content starts on the page title's left edge, Settings
-  included: its grouped form is capped at 720 pt and pinned left, not centred.
+  Bills are split into "Still to pay" and "Paid or skipped"; clicking a row ticks it, in
+  `accent`, and it travels to the other group. Ticks stay until Start a new month unticks
+  them all, never on a date. The last row adds a bill: "Internet 35" is enough.
+- **Left edge.** Every page's content starts on the page title's left edge. Settings is the
+  exception: its form is capped at 720 pt and centred, with its title moved over it.
 - **First list header.** A `List` draws its first section header's line past the rows on
   both sides. Make that header the section's first row instead (as on the Accounts page).
 - **Lists.** Rows are `TransactionRow` or close to it: amounts right-aligned, subtle
@@ -322,8 +322,10 @@ category, restoring a backup, deleting all data). Deleting entries needs no conf
 - Pointing anywhere over the history reads that day's balance on a rule, with a glass
   tooltip (`ChartTooltip`). With several lines it reads the nearest one.
 - Keep the pointer's state inside the chart's own view, so a hover never rebuilds the data.
-- Cash flow is `success` for income and ink for expenses, the same as amounts in rows.
-- The spending ring uses the categories' own colours. Pointing at a slice, or at its row,
+- Cash flow is ink for income and `accent` for expenses, the same red as spending by day.
+- The Dashboard's spending ring uses shades of `accent`, strongest for the biggest category,
+  with Other in `textMuted`. The Ledger's ring keeps the categories' own colours, since it
+  lists every one of them. Pointing at a slice, or at its row,
   lifts that slice, dims the others and shows its amount and share in the middle.
 - Spending by day is a `DayHeatmap` in the accent, read in a tooltip. Its shades are quarters of the days with spending, so one
   big day does not wash out the rest.

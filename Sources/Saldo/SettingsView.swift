@@ -246,15 +246,17 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        // A grouped form centres itself in a wide window; pin it under the page title instead.
+        // Centred in the window, with the title over it.
         .frame(maxWidth: 720)
-        // The grouped form insets its cards 20 pt; this lands their edge on the title's 32.
-        .padding(.leading, DS.Space.s)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .pageList()
         .navigationTitle("Settings")
         .safeAreaInset(edge: .top, spacing: 0) {
+            // The form insets its cards 20 pt and the header its title 32 pt; 24 pt narrower lands
+            // the title on the cards' edge.
             PageHeader(title: "Settings")
+                .frame(maxWidth: 696)
+                .frame(maxWidth: .infinity)
                 .pageBackground()
         }
         .sheet(

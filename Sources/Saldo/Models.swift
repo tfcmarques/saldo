@@ -300,7 +300,7 @@ struct Bill: Identifiable, Hashable {
     var id: UUID
     var name: String
     var amount: Double
-    /// `yyyy-MM` when ticked off for that month. Empty means still due.
+    /// `LedgerStore.billTicked` when paid or skipped. Empty means still due.
     var clearedMonth: String
     var createdAt: Date
 

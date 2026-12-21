@@ -106,8 +106,25 @@ extension LedgerStore {
             assert(BillsView.parse("Car insurance 35").map { $0 == ("Car insurance", 35) } ?? false)
             assert(BillsView.parse("Rent") == nil && BillsView.parse("35") == nil)
         }
+        // Ticks that named a month: an old one is due again, this month's stays ticked.
+        if let old = addBill(name: "Old tick", amount: 1), let recent = addBill(name: "New tick", amount: 1) {
+            for (bill, month) in [(old, "2000-01"), (recent, Self.billMonthKey())] {
+                execute(
+                    "UPDATE bills SET cleared_month = ? WHERE id = ?",
+                    bindings: [.text(month), .text(bill.id.uuidString)])
+            }
+            createTables()
+            reload()
+            assert(bills.first { $0.id == old.id }.map(isBillStillDue) == true)
+            assert(bills.first { $0.id == recent.id }.map(isBillStillDue) == false)
+            startNewBillMonth()
+            assert(bills.allSatisfy(isBillStillDue))
+            deleteBill(old)
+            deleteBill(recent)
+        }
         _ = addBill(name: "Rent", amount: 950)
-        _ = addBill(name: "Phone", amount: 18)
+        // One ticked, so the snapshots show both groups.
+        if let phone = addBill(name: "Phone", amount: 18) { setBillHandled(phone, true) }
         _ = addDebt(
             name: "Sam", direction: .owedToMe, note: "Concert tickets", principal: 120,
             currencyCode: settings.currencyCode, icon: .person, color: .blue, startedAt: day(20))

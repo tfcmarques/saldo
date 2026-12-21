@@ -60,7 +60,8 @@ struct CashFlowCard: View {
                 .position(by: .value("Type", point.label))
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             }
-            .chartForegroundStyleScale(["Income": DS.Palette.success, "Expenses": DS.Palette.textPrimary])
+            // Spending in the accent, as on spending by day; income in ink.
+            .chartForegroundStyleScale(["Income": DS.Palette.textPrimary, "Expenses": DS.Palette.accent])
             .chartXAxis {
                 AxisMarks(values: .stride(by: .month)) { _ in
                     AxisValueLabel(format: .dateTime.month(.abbreviated))
@@ -165,10 +166,11 @@ struct CategorySpendingCard: View {
                 .frame(maxHeight: .infinity)
             } else {
                 BreakdownRing(
-                    parts: spending.map {
+                    parts: spending.enumerated().map { rank, category in
                         .init(
-                            title: $0.name, amount: $0.amount,
-                            color: $0.categoryColor?.color ?? .gray)
+                            title: category.name, amount: category.amount,
+                            color: category.categoryColor == nil
+                                ? DS.Palette.textMuted : Self.accentShade(rank))
                     }, totalTitle: "spent", axis: isWide ? .horizontal : .vertical
                 ) {
                     $0.formatted(.currency(code: code))
@@ -184,6 +186,11 @@ struct CategorySpendingCard: View {
             }
         }
         .surface(fillHeight: true)
+    }
+
+    /// The accent, fainter for each smaller category, like the shades of spending by day.
+    static func accentShade(_ rank: Int) -> Color {
+        DS.Palette.accent.opacity([1, 0.78, 0.6, 0.46, 0.35, 0.27][min(rank, 5)])
     }
 }
 
