@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The flag that rides a chart's reading.
+/// The flag that rides a chart's reading. Solid, not glass: it sits on busy charts and has to
+/// read on anything.
 public struct ChartTooltip: View {
     let title: String
     let value: String
@@ -26,7 +27,12 @@ public struct ChartTooltip: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .glassFill(DS.Palette.surfaceRaised, radius: DS.Radius.small, interactive: false)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: DS.Radius.small, style: .continuous)
+            shape.fill(DS.Palette.surfaceRaised)
+                .overlay(shape.strokeBorder(DS.Palette.textPrimary.opacity(0.12)))
+                .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+        }
         .fixedSize()
         .allowsHitTesting(false)
     }

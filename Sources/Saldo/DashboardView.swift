@@ -300,7 +300,7 @@ struct DashboardView: View {
     private var historySeries: [HistoryChart.Series] {
         switch historyGrouping {
         case .netWorth:
-            [.init(id: Self.netWorthSeriesID, title: "Net worth", color: DS.Palette.textPrimary)]
+            [.init(id: Self.netWorthSeriesID, title: "Net worth", color: DS.Palette.accent)]
         case .accounts:
             chartedAccounts.map {
                 .init(id: $0.id.uuidString, title: $0.name, color: $0.color.color)

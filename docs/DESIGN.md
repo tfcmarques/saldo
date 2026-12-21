@@ -98,7 +98,7 @@ Three levels. Do not stack glass on glass.
 |---|---|---|
 | Page | `.pageBackground()`, `.pageList()` | Section roots, pinned headers, sheets |
 | Surface | `.surface()` (`CardBackground`) | Cards. Flat `surface` with a hairline that is brightest along the top. No shadow |
-| Glass | `.glassFill(_:radius:interactive:)` | Controls and floating panels: secondary buttons, segments, search, the sidebar, chart tooltips |
+| Glass | `.glassFill(_:radius:interactive:)` | Controls and floating panels: secondary buttons, segments, search, the sidebar |
 
 `glassFill` is Liquid Glass on macOS 26 and a flat fill with a hairline on macOS 14 and 15
 (`DS.usesLiquidGlass`). Both have to look right. The system handles Reduce Transparency.
@@ -206,10 +206,11 @@ when it makes something easier to understand or quicker to do.
   shows are two menus in its top corner.
 - **Charts start where the history does.** A range longer than the history shows only the
   days there is something for, never the opening balance repeated back.
-- **Sidebar.** A floating glass panel, 224 pt wide and 8 pt from the window's edges. Main
-  sections at the top, then Settings and Lock at the bottom, then the owner's avatar and
-  name. The selected row has a 10 % ink highlight that slides between rows, `textPrimary` text
-  and an `accent` icon; others are `textSecondary`.
+- **Sidebar.** A narrow floating glass rail, 76 pt wide and 8 pt from the window's edges. The
+  Saldo mark on top, then each page as an icon with its name under it, a short rule and
+  Settings. Lock is a round button at the bottom, above the owner's picture. The selected
+  page's icon sits on a 10 % ink tile that slides between pages, in `accent` with its name in
+  `textPrimary`; others are `textSecondary`.
 - **What you see leads to its entries.** Clicking a category, a day, a month's bar or an
   account opens the Ledger on exactly the entries behind it (`router.openLedger(_:)`), and
   they add up to the figure that was clicked.
@@ -301,8 +302,9 @@ icons. Put "All …" first, above a divider.
 ## System surfaces
 
 Menus, alerts, confirmation dialogs and `.help` tooltips stay native, tinted with ink.
-Saldo does not imitate them. Its own chart tooltips are `.glassFill()` at
-`Radius.small`; the colour picker sits in a native popover.
+Saldo does not imitate them. Its own chart tooltips are solid `surfaceRaised` with a
+hairline and a soft shadow at `Radius.small`, not glass, so they read over any chart; the
+colour picker sits in a native popover.
 
 Confirm before anything that cannot be undone (deleting an account, a debt, a bill or a
 category, restoring a backup, deleting all data). Deleting entries needs no confirmation:
@@ -310,8 +312,9 @@ category, restoring a backup, deleting all data). Deleting entries needs no conf
 
 ## Charts
 
-- Ink first. The net worth line is `textPrimary`, 2 pt with round caps, with a dotted line
-  where the period started and one `accent` dot: today, or the day under the pointer.
+- The net worth line is `accent`, 2 pt with round caps, with a dotted line where the period
+  started and an `accent` dot: today, or the day under the pointer. It is the one line that
+  speaks for the whole app; lines for accounts and types use their own colours.
 - Balances use step lines (`.stepEnd`): money holds its value until the next entry.
 - Every line has a fill below it in its own colour, fading to nothing: from 16% for a single
   line, from 10% for several, so where they overlap the lines still read. It is the one

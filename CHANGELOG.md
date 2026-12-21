@@ -41,12 +41,15 @@ bumps the last one.
   switches and checks.
 - New entry, transfers, debt payments, bills and Update value show the amount as one large
   figure, with its currency and a faint 0 until you type.
+- The sidebar is a narrow rail: each page is an icon with its name under it.
 - The Ledger's filters are all menus of one size: range, type, account and category.
 - On a wide window the Dashboard puts spending by day beside net worth, and cash flow,
   spending by category and recent activity in one row.
-- The Dashboard always opens on net worth, with the time range in a menu beside it. Its lines
+- The Dashboard always opens on net worth, drawn in the accent colour, with the time range
+  in a menu beside it. Its lines
   have a soft fill under them, and the legend shows each account's amount.
 - Spending by day and the bar under Left this month use the accent colour.
+- Chart tooltips have a solid background, so they read over anything.
 - The Dashboard starts with net worth and its history in one card. Account types moved to
   Accounts.
 - The Ledger's Income and Expense filters leave out value updates and transfers between your
