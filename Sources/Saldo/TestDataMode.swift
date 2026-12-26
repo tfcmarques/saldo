@@ -197,6 +197,14 @@ extension LedgerStore {
         addEntry(
             kind: .expense, category: "Eating out", note: "Dinner for two", amount: 64, date: day(1),
             accountID: account.id, splitAmount: 32)
+
+        // A payback added as income, as before splits existed, lowers spending instead.
+        let beforePayback = thisMonth()
+        addEntry(
+            kind: .income, category: "Reimbursement", note: "Cinema paid back", amount: 8,
+            date: .now, accountID: account.id)
+        assert(near(thisMonth()?.income ?? 0, beforePayback?.income ?? 0))
+        assert(near(thisMonth()?.expenses ?? 0, (beforePayback?.expenses ?? 0) - 8))
     }
 }
 

@@ -1,10 +1,12 @@
+import AppKit
 import CryptoKit
 import Foundation
 import LocalAuthentication
 import SQLite3
 
 /// `Saldo --mcp`: a Model Context Protocol server on stdin/stdout, so Claude can read the ledger.
-/// One JSON-RPC message per line. Every call reads the saved file afresh and nothing is written back.
+/// One JSON-RPC message per line. Every call reads the saved file afresh. Only `set_category`
+/// writes, and only while the app is closed.
 struct MCPServer {
     private static let maxRows = 500
     private static let protocolVersions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
@@ -55,6 +57,7 @@ struct MCPServer {
                         throw StoreError.message("Pass the query as a string in `sql`.")
                     }
                     output = try Self.rows(of: sql, in: try openStore())
+                case "set_category": output = try setCategory(arguments)
                 default: return Self.failure(id: id, code: -32602, "Unknown tool")
                 }
                 result = Self.content(try Self.json(output), isError: false)
@@ -101,6 +104,55 @@ struct MCPServer {
         return store
     }
 
+    /// Recategorises entries in the saved file. The open app keeps its own copy in memory and
+    /// would save over the change, so this waits until it is closed.
+    private mutating func setCategory(_ arguments: [String: Any]) throws -> [String: Any] {
+        guard let ids = arguments["ids"] as? [String], !ids.isEmpty, ids.count <= Self.maxRows,
+            let name = arguments["category"] as? String
+        else {
+            throw StoreError.message(
+                "Pass up to \(Self.maxRows) entry ids in `ids` and a category name in `category`.")
+        }
+        let appIsOpen = NSRunningApplication.runningApplications(
+            withBundleIdentifier: "local.saldo.app"
+        ).contains { $0.processIdentifier != getpid() }
+        if appIsOpen, !TestDataMode.isActive {
+            throw StoreError.message("Quit Saldo first, or it will save over this change.")
+        }
+        // Checked on a read-only copy, so a refused call leaves the file as it was.
+        let current = try openStore()
+        guard
+            let category = current.categories.first(where: {
+                $0.name.caseInsensitiveCompare(name) == .orderedSame
+            })?.name
+        else { throw StoreError.message("There is no category named \(name). Add it in Saldo first.") }
+        let targets = try ids.map { id -> LedgerEntry in
+            guard let entry = current.entries.first(where: { $0.id == UUID(uuidString: id) }) else {
+                throw StoreError.message("No entry has the id \(id).")
+            }
+            guard !entry.isTransfer, entry.reimbursesID == nil, entry.source != .reconciliation
+            else {
+                throw StoreError.message(
+                    "\(id) is a transfer, a reimbursement or a value update, which keep their category.")
+            }
+            return entry
+        }
+        let store = LedgerStore()
+        if let message = store.open(using: LAContext()) { throw StoreError.message(message) }
+        defer { _ = store.close() }
+        // Set when the saved file was unreadable and a backup was loaded: leave that to the app.
+        if let note = store.saveError { throw StoreError.message(note) }
+        store.execute("BEGIN IMMEDIATE TRANSACTION")
+        for entry in targets {
+            store.execute(
+                "UPDATE entries SET category = ? WHERE id = ?",
+                bindings: [.text(category), .text(entry.id.uuidString)])
+        }
+        store.execute("COMMIT")
+        if let saveError = store.saveError ?? store.close() { throw StoreError.message(saveError) }
+        return ["updated": targets.count, "category": category]
+    }
+
     /// The same Touch ID or Mac password check as the app's lock screen.
     private static func authenticate() throws {
         guard !TestDataMode.isActive else { return }
@@ -141,7 +193,7 @@ struct MCPServer {
                 "title": "Query the ledger",
                 "description": """
                     Runs one read-only SQLite SELECT over the view `ledger`, one row per entry: \
-                    date (YYYY-MM-DD), kind ('Income' or 'Expense'), category, note, amount (always \
+                    id, date (YYYY-MM-DD), kind ('Income' or 'Expense'), category, note, amount (always \
                     positive, in currency), currency, base_amount (amount in the base currency), \
                     account, account_type ('Cash', 'Checking', 'Savings', 'Investment'), debt (name \
                     of the debt this pays, or null), and the 0/1 flags is_transfer, is_scheduled \
@@ -151,7 +203,9 @@ struct MCPServer {
                     bill, amount and base_amount are only their own share and paid_amount is what \
                     left the account; is_waiting means the rest has not been paid back yet. The \
                     money paid back is its own row with is_reimbursement = 1, amount 0 and the sum \
-                    received in paid_amount. Use paid_amount only for account movements. A transfer \
+                    received in paid_amount. Income in category 'Reimbursement' with is_reimbursement = 0 \
+                    is money paid back before splits existed: Saldo subtracts it from spending and \
+                    leaves it out of income. Use paid_amount only for account movements. A transfer \
                     is an Expense row in one account and an Income row in the other. Sum \
                     base_amount, not amount, across accounts. Returns at most \(maxRows) rows, so aggregate in SQL \
                     where you can. Recursive queries are not allowed.
@@ -168,6 +222,35 @@ struct MCPServer {
                     "required": ["sql"],
                 ],
                 "annotations": ["readOnlyHint": true, "openWorldHint": false],
+            ],
+            [
+                "name": "set_category",
+                "title": "Recategorise entries",
+                "description": """
+                    Moves income or expense entries to another category that already exists in \
+                    Saldo, for example paybacks recorded as income into 'Reimbursement'. Take ids \
+                    from the id column of query_ledger, and show the user the entries before \
+                    changing them. Transfers, reimbursements and value updates are refused, and \
+                    so is any call while the Saldo app is open: ask the user to quit it first. \
+                    Nothing else about an entry changes.
+                    """,
+                "inputSchema": [
+                    "type": "object",
+                    "properties": [
+                        "ids": [
+                            "type": "array", "items": ["type": "string"],
+                            "description": "Entry ids from the id column of query_ledger.",
+                        ],
+                        "category": [
+                            "type": "string", "description": "Name of an existing category.",
+                        ],
+                    ],
+                    "required": ["ids", "category"],
+                ],
+                "annotations": [
+                    "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true,
+                    "openWorldHint": false,
+                ],
             ],
         ]
     }
@@ -293,7 +376,7 @@ extension LedgerStore {
         execute(
             """
             CREATE TEMP VIEW ledger AS
-            SELECT date(e.date, 'unixepoch', 'localtime') AS date, e.kind, e.category, e.note,
+            SELECT e.id, date(e.date, 'unixepoch', 'localtime') AS date, e.kind, e.category, e.note,
                 e.counted AS amount, COALESCE(NULLIF(a.currency, ''), '\(base)') AS currency,
                 e.paid_amount, e.counted * CASE WHEN COALESCE(NULLIF(a.currency, ''), '\(base)') = '\(base)'
                     THEN 1 ELSE COALESCE(r.rate, 1) END AS base_amount,

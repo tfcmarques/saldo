@@ -35,7 +35,13 @@ extension LedgerStore {
             where !entry.isTransfer && !isPending(entry) && entry.source != .reconciliation
                 && days.contains(entry.date) {
                 let value = toBase(entry.countedAmount, accountID: entry.accountID)
-                if entry.kind == .income { income += value } else { expenses += value }
+                if entry.isPayback {
+                    expenses -= value
+                } else if entry.kind == .income {
+                    income += value
+                } else {
+                    expenses += value
+                }
             }
             return MonthlyFlow(month: interval.start, income: income, expenses: expenses)
         }
@@ -51,11 +57,11 @@ extension LedgerStore {
     /// What was spent on each day, keyed by its start.
     func dailySpending() -> [Date: Double] {
         entries.reduce(into: [:]) { days, entry in
-            guard entry.kind == .expense, !entry.isTransfer, !isPending(entry),
-                entry.source != .reconciliation
+            guard entry.kind == .expense || entry.isPayback, !entry.isTransfer,
+                !isPending(entry), entry.source != .reconciliation
             else { return }
-            days[startOfDay(entry.date), default: 0] += toBase(
-                entry.countedAmount, accountID: entry.accountID)
+            let value = toBase(entry.countedAmount, accountID: entry.accountID)
+            days[startOfDay(entry.date), default: 0] += entry.isPayback ? -value : value
         }
     }
 

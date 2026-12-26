@@ -88,7 +88,7 @@ your Mac password, and nothing is sent to a server unless you choose to
 - 🔒 **Privacy:** an AES-GCM encrypted database, Touch ID right in the lock screen or your Mac password, and auto-lock after inactivity or when the Mac sleeps.
 - 🎨 **Appearance:** light and dark, with Liquid Glass controls on macOS 26, an accent colour you can pick, and a Text size setting.
 - 💾 **Backups:** a daily encrypted backup kept for 30 days, manual backup and restore, and CSV export.
-- 🤖 **Claude:** an optional, read-only MCP server, so Claude can analyse your finances.
+- 🤖 **Claude:** an optional MCP server, so Claude can analyse your finances and fix entries' categories.
 - 🧮 **Calculator amounts:** type `12.50 + 3` or `100 - 10%` into any amount field.
 
 ## Getting started
@@ -195,11 +195,15 @@ What each figure counts:
   Your share adjusts to what you received.
 - **Marked by mistake:** delete the Reimbursement entry and the expense waits again.
 - **CSV export:** Amount is what was paid, and Share is what counts as yours.
+- **Paybacks recorded as income:** give them the category Reimbursement. Saldo then takes
+  them off that month's spending instead of counting them as income. Spending by category
+  still shows the full amounts, because a payback is not tied to one category.
 
 ### Connect Claude
 
 Saldo includes a local [MCP](https://modelcontextprotocol.io) server, so you can ask Claude
-about your finances. Claude can read your data but never change it.
+about your finances. Claude can read your data, and the only change it can make is moving
+entries to another existing category, for example paybacks into Reimbursement.
 
 > [!IMPORTANT]
 > What Claude reads (account names, balances, entries and their notes, debts and bills) is
@@ -230,6 +234,10 @@ Mac password the first time Claude reads your data, and again after it has gone 
 your auto-lock time (5 minutes if auto-lock is off). Saldo does not need to be open. Restart
 Claude after you update Saldo.
 
+Claude moves entries only while Saldo is closed, because the open app would save over the
+change. It shows you the entries first. Transfers, reimbursements and value updates keep
+their category.
+
 ## Tech stack
 
 - **Swift 6** and **SwiftUI**, as a Swift Package with no third-party dependencies
@@ -247,7 +255,7 @@ saldo/
 ├── Sources/Saldo/           The app
 │   ├── SaldoApp.swift       App entry, window and menu commands
 │   ├── LedgerStore*.swift   Data, encryption, backups and calculations
-│   ├── MCPServer.swift      Read-only server for Claude (`Saldo --mcp`)
+│   ├── MCPServer.swift      Server for Claude (`Saldo --mcp`)
 │   ├── *View.swift          One file per section (Dashboard, Ledger, Bills, ...)
 │   └── Resources/           In-app icon
 ├── CHANGELOG.md             What changed in each version

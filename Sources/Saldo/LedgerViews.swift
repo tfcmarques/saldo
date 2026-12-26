@@ -66,7 +66,7 @@ struct LedgerView: View {
     /// it: no value updates, and no transfers unless one account is in view.
     private func matchesKind(_ entry: LedgerEntry) -> Bool {
         guard let kind else { return true }
-        return entry.kind == kind && entry.source != .reconciliation
+        return (entry.isPayback ? .expense : entry.kind) == kind && entry.source != .reconciliation
             && (accountID != nil || !entry.isTransfer)
     }
 

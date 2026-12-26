@@ -367,6 +367,13 @@ struct LedgerEntry: Identifiable, Hashable {
     /// What counts as spending or income: your share of a split, and nothing for money paid back.
     var countedAmount: Double { reimbursesID == nil ? amount - splitAmount : 0 }
 
+    /// Money paid back without a split, as recorded before splits existed: income in the
+    /// Reimbursement category. It lowers spending instead of counting as income.
+    var isPayback: Bool {
+        kind == .income && !isTransfer && reimbursesID == nil
+            && category.caseInsensitiveCompare("Reimbursement") == .orderedSame
+    }
+
     init(
         kind: EntryKind, category: String, note: String, amount: Double, date: Date,
         accountID: UUID,

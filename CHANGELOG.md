@@ -18,6 +18,7 @@ bumps the last one.
 - Spending by day on the Dashboard, with the daily average and the biggest day. Point at a day
   to read it.
 - Net worth counts up when you unlock Saldo.
+- Claude can move entries to another existing category, while Saldo is closed.
 - Click a category, a day, a month in Cash flow or an account to open the entries behind it.
 - The Ledger shows money in and money out, and Clear removes every filter. Its spending by
   category is a ring, and clicking a category lists only its entries.
@@ -27,7 +28,7 @@ bumps the last one.
   they stay until you press Start a new month. Ticks from this month carry over.
 - New entry: your four usual categories are one click away, and a split can be shared between
   any number of people.
-- Connect Claude to Saldo with a read-only MCP server (`Saldo --mcp`). It asks for Touch ID
+- Connect Claude to Saldo with an MCP server (`Saldo --mcp`). It asks for Touch ID
   or your Mac password before sharing anything. See the README to set it up.
 - Split a bill: say how much of an expense others will pay back. Only your share counts as
   spending, spare change still follows the full amount paid, and the rest waits in the Ledger
@@ -84,6 +85,8 @@ bumps the last one.
 - Sheets were short and scrolled when Saldo was built with Command Line Tools 27.2.
 - The Accounts header line no longer runs past the list on both sides.
 - Add bill sits at the same height as other pages' header buttons.
+- Paybacks recorded as income before splits existed made both income and spending look
+  larger. Income in the Reimbursement category now lowers spending instead.
 
 ## [1.1.0] - 2026-11-16
 

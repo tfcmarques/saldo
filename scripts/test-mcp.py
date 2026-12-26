@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as folder:
     # A notification gets no reply; the next answer must belong to tools/list.
     server.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
     assert [t["name"] for t in send("tools/list")["result"]["tools"]] == [
-        "get_overview", "query_ledger"]
+        "get_overview", "query_ledger", "set_category"]
     assert send("nope")["error"]["code"] == -32601
 
     failed, text = call("get_overview")
@@ -46,13 +46,24 @@ with tempfile.TemporaryDirectory() as folder:
     before = hashlib.sha256(saved.read_bytes()).hexdigest()
 
     # The view must agree with the app's own monthly totals.
+    # Paybacks recorded as income lower spending instead.
     real = "is_transfer = 0 AND is_scheduled = 0 AND is_value_update = 0"
-    for kind, field in [("Income", "income"), ("Expense", "expenses")]:
-        found = dict(query(
-            "SELECT substr(date, 1, 7), ROUND(SUM(base_amount), 2) FROM ledger "
-            f"WHERE kind = '{kind}' AND {real} GROUP BY 1")["rows"])
-        for month in overview["months"]:
-            assert abs(found.get(month["month"], 0) - month[field]) < 0.011, (month, found)
+    payback = "kind = 'Income' AND lower(category) = 'reimbursement' AND is_reimbursement = 0"
+
+    def check_months(overview):
+        for field, total in [
+            ("income", f"SUM(CASE WHEN kind = 'Income' AND NOT ({payback}) THEN base_amount END)"),
+            ("expenses", f"SUM(CASE WHEN kind = 'Expense' THEN base_amount "
+                         f"WHEN {payback} THEN -base_amount END)"),
+        ]:
+            found = dict(query(
+                f"SELECT substr(date, 1, 7), ROUND(COALESCE({total}, 0), 2) FROM ledger "
+                f"WHERE {real} GROUP BY 1")["rows"])
+            for month in overview["months"]:
+                assert abs(found.get(month["month"], 0) - month[field]) < 0.011, (month, found)
+
+    check_months(overview)
+    assert query(f"SELECT COUNT(*) FROM ledger WHERE {payback}")["rows"] == [[1]]
 
     assert query("SELECT COUNT(*) FROM ledger WHERE is_scheduled")["rows"] == [[1]]
     # A split counts only the user's share, and the money paid back is not income.
@@ -73,8 +84,30 @@ with tempfile.TemporaryDirectory() as folder:
         assert failed, f"should be refused: {sql}"
     assert not outside.exists()
 
+    assert hashlib.sha256(saved.read_bytes()).hexdigest() == before, "reading changed the file"
+
+    # set_category moves an income into Reimbursement and nothing else changes.
+    salary = query(f"SELECT id, substr(date, 1, 7), base_amount, note FROM ledger "
+                   f"WHERE kind = 'Income' AND {real} AND is_reimbursement = 0 AND NOT ({payback}) "
+                   "ORDER BY date DESC LIMIT 1")["rows"][0]
+    transfer = query("SELECT id FROM ledger WHERE is_transfer LIMIT 1")["rows"][0][0]
+    for ids, category in [([salary[0]], "Nope"), ([transfer], "Reimbursement"),
+                          (["not-an-id"], "Reimbursement"), ([], "Reimbursement")]:
+        failed, text = call("set_category", ids=ids, category=category)
+        assert failed, f"should be refused: {ids} {category}"
+    assert hashlib.sha256(saved.read_bytes()).hexdigest() == before, "a refusal changed the file"
+    failed, text = call("set_category", ids=[salary[0].lower()], category="reimbursement")
+    assert not failed, text
+    assert json.loads(text) == {"updated": 1, "category": "Reimbursement"}
+    assert query(f"SELECT category, note FROM ledger WHERE id = '{salary[0]}'")["rows"] == [
+        ["Reimbursement", salary[3]]]
+    after = json.loads(call("get_overview")[1])
+    check_months(after)
+    month = lambda o: next(m for m in o["months"] if m["month"] == salary[1])
+    assert abs(month(overview)["income"] - salary[2] - month(after)["income"]) < 0.011
+    assert after["net_worth"] == overview["net_worth"]
+
     server.stdin.close()
     assert server.wait(timeout=5) == 0
-    assert hashlib.sha256(saved.read_bytes()).hexdigest() == before, "the saved file changed"
 
 print("MCP server OK")
