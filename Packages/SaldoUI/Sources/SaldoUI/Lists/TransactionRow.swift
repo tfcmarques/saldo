@@ -44,8 +44,13 @@ public struct TransactionRow: View {
                 MoneyText(
                     amount: neutralAmount ? abs(amount) : amount, currencyCode: currencyCode,
                     signed: !neutralAmount)
-                if let badge { badge }
-                if let accessoryBadge { accessoryBadge }
+                if badge != nil || accessoryBadge != nil {
+                    HStack(spacing: DS.Space.xxs) {
+                        if let accessoryBadge { accessoryBadge }
+                        if let badge { badge }
+                    }
+                    .fixedSize()
+                }
             }
         }
         .padding(.vertical, DS.Space.xxs)
