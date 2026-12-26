@@ -178,6 +178,12 @@ extension LedgerStore {
 
         // The chart has to end on the figure above it, debts and money owed back included.
         assert(near(netWorthHistory(since: nil).last?.balance ?? 0, netWorth))
+        // And the change beside it has to be the distance the line covers. Today has one point,
+        // so it counts from yesterday.
+        let start = netWorthHistory(since: nil).first?.balance ?? 0
+        assert(near(start + netWorthChange(since: nil), netWorth))
+        let today = startOfDay(.now)
+        assert(near(netWorth(before: today) + netWorthChange(since: today), netWorth))
 
         // Deleting the expense takes its spare change and its money back with it, as one thing,
         // and bringing it back restores every row.

@@ -79,6 +79,8 @@ bumps the last one.
 - The Year and All time charts drew a flat line back to before your first entry.
 - The net worth chart left out debts and money owed back, so it ended on a different number
   than the net worth figure.
+- The change under net worth could say it fell while the chart rose: it started from the opening
+  balances, before debts and money moved on the first day. It now starts where the line does.
 - Pointing at a bar in Cash flow could name the wrong bar.
 - `scripts/build-app.sh` failed when Command Line Tools were installed next to Xcode.
 - Entries dated the 1st were also counted in the previous month's cash flow on the Dashboard.

@@ -192,7 +192,7 @@ struct DashboardView: View {
     private var netWorthCard: NetWorthCard {
         NetWorthCard(
             store: store, series: historySeries, points: historyPoints,
-            change: store.netWorth - store.netWorth(before: rangeStart ?? .distantPast),
+            change: store.netWorthChange(since: rangeStart),
             excluded: excludedCaption, grouping: $historyGrouping, timeRange: $timeRange,
             hiddenSeriesIDs: $hiddenSeriesIDs
         )

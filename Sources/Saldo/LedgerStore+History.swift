@@ -75,6 +75,15 @@ extension LedgerStore {
         return Self.sum([cash, others])
     }
 
+    /// How far net worth moved from the first point of its history, so it always agrees with the
+    /// chart. Opening balances are no baseline: they leave out debts and money moved on day one.
+    func netWorthChange(since start: Date?) -> Double {
+        let history = netWorthHistory(since: start)
+        guard let first = history.first else { return 0 }
+        // A single day has no earlier point, so it is measured from the end of the day before.
+        return netWorth - (history.count > 1 ? first.balance : netWorth(before: first.date))
+    }
+
     /// Adds lines up day by day. Each holds its last balance until its next point.
     private static func sum(_ lines: [[BalancePoint]]) -> [BalancePoint] {
         var changes: [Date: [(line: Int, balance: Double)]] = [:]
